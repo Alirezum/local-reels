@@ -93,7 +93,8 @@ async def list_videos(
     favorites: bool = Query(default=False),
 ) -> list[VideoOut]:
     conn: aiosqlite.Connection = request.app.state.conn
-    await sync_directory(request.app)  # cheap for unchanged files; picks up new ones
+    # cheap for unchanged files; picks up new ones
+    request.app.state.video_dir = await sync_directory(conn)
     return await fetch_videos(conn, folder=folder, favorites_only=favorites)
 
 

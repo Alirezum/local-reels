@@ -16,15 +16,12 @@ import logging
 import os
 import shutil
 from pathlib import Path
-from typing import TYPE_CHECKING, TypedDict
+from typing import TypedDict
 
 import aiosqlite
 
 from .config import resolve_path, settings
 from .db import get_setting
-
-if TYPE_CHECKING:
-    from fastapi import FastAPI
 
 logger = logging.getLogger("localreel.scan")
 
@@ -219,12 +216,12 @@ async def _mark_missing(conn: aiosqlite.Connection, rels: list[str]) -> None:
         await conn.execute("UPDATE videos SET removed = 1 WHERE removed = 0")
 
 
-async def sync_directory(app: "FastAPI", video_dir: Path | None = None) -> Path:
+async def sync_directory(
+    conn: aiosqlite.Connection, video_dir: Path | None = None
+) -> Path:
     """Scan the (optionally new) media dir, upsert rows, return the dir used."""
-    conn: aiosqlite.Connection = app.state.conn
     if video_dir is None:
         video_dir = resolve_video_dir(await get_setting(conn, "video_dir"))
-    app.state.video_dir = video_dir
 
     if not video_dir.is_dir():
         logger.warning("Video directory does not exist: %s", video_dir)

@@ -20,7 +20,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.conn = conn
     try:
         await init_schema(conn)
-        await sync_directory(app)  # resolves app.state.video_dir + syncs the video index
+        # Resolve app.state.video_dir and sync the media index.
+        app.state.video_dir = await sync_directory(conn)
         yield
     finally:
         await close_connection()

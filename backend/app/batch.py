@@ -102,7 +102,7 @@ async def get_batch(
 ) -> BatchOut:
     conn: aiosqlite.Connection = request.app.state.conn
     row = await _require_row(conn, date)
-    await sync_directory(request.app)
+    request.app.state.video_dir = await sync_directory(conn)
     return await _batch_out(conn, row)
 
 
@@ -119,7 +119,7 @@ async def get_previous_batch(
         row = await cur.fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="No previous batch")
-    await sync_directory(request.app)
+    request.app.state.video_dir = await sync_directory(conn)
     return await _batch_out(conn, row)
 
 
@@ -127,7 +127,7 @@ async def get_previous_batch(
 async def new_batch(payload: BatchNewIn, request: Request) -> BatchOut:
     conn: aiosqlite.Connection = request.app.state.conn
     folder = _normalize_folder(payload.folder)
-    await sync_directory(request.app)
+    request.app.state.video_dir = await sync_directory(conn)
     pool = await fetch_videos(conn, folder=folder)
     if not pool:
         raise HTTPException(status_code=400, detail="No videos available for this scope")
@@ -141,7 +141,7 @@ async def new_batch(payload: BatchNewIn, request: Request) -> BatchOut:
 async def continue_batch(payload: BatchContinueIn, request: Request) -> BatchOut:
     conn: aiosqlite.Connection = request.app.state.conn
     source = await _require_row(conn, payload.from_date, detail="No previous batch")
-    await sync_directory(request.app)
+    request.app.state.video_dir = await sync_directory(conn)
     return await _store_and_render(
         conn,
         date=payload.date,
@@ -155,7 +155,7 @@ async def continue_batch(payload: BatchContinueIn, request: Request) -> BatchOut
 async def add_random_to_batch(payload: BatchAddIn, request: Request) -> BatchOut:
     conn: aiosqlite.Connection = request.app.state.conn
     row = await _require_row(conn, payload.date)
-    await sync_directory(request.app)
+    request.app.state.video_dir = await sync_directory(conn)
     ids = _parse_ids(row)
     pool = await fetch_videos(conn, folder=row["folder"])
     candidates = [video for video in pool if video.id not in ids]
@@ -193,7 +193,7 @@ async def replace_in_batch(payload: BatchReplaceIn, request: Request) -> BatchOu
     if not await video_exists(conn, payload.new_id, exclude_removed=True):
         raise HTTPException(status_code=404, detail="Unknown video_id")
     ids = [payload.new_id if video_id == payload.old_id else video_id for video_id in ids]
-    await sync_directory(request.app)
+    request.app.state.video_dir = await sync_directory(conn)
     return await _store_and_render(
         conn, date=row["date"], size=row["size"], folder=row["folder"], ids=ids
     )
