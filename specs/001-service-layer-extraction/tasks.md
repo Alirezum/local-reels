@@ -104,13 +104,13 @@ No new models are required: `backend/app/schemas.py` and the persisted schema in
 
 ### Tests for User Story 2
 
-- [ ] T034 [P] [US2] Add `tests/unit/services/test_service_boundaries.py` importing every module in `backend/app/services/` and asserting none imports `fastapi`, `starlette`, `Request`, or `Response`; also assert the compatibility exports in `backend/app/videos.py` and `backend/app/media.py` still exist.
+- [X] T034 [P] [US2] Add `tests/unit/services/test_service_boundaries.py` importing every module in `backend/app/services/` and asserting none imports `fastapi`, `starlette`, `Request`, or `Response`; also assert the compatibility exports in `backend/app/videos.py` and `backend/app/media.py` still exist.
 
 ### Implementation for User Story 2
 
-- [ ] T035 [US2] Audit `backend/app/videos.py`, `backend/app/watch.py`, `backend/app/stats.py`, `backend/app/flags.py`, `backend/app/config_api.py`, `backend/app/batch.py`, `backend/app/move.py`, and `backend/app/media.py`; move any remaining SQL, selection, batch mutation, move remapping, or statistics logic into the owning service and keep only validation, delegation, and response mapping at the boundary.
-- [ ] T036 [US2] Verify shared logic is single-sourced: `backend/app/weights.py` is the only selection implementation, `backend/app/services/stats_service.py` owns `SESSIONS_CTE`/`FOLDER_EXPR`, `backend/app/services/batch_service.py` reuses `catalog_service.fetch_videos`, and `backend/app/services/move_service.py` owns batch remapping; remove duplicate helpers.
-- [ ] T037 [US2] Run `uv run pytest tests/unit/services -q` and `uv run pytest tests/ -q`; fix failures without weakening or skipping existing assertions.
+- [X] T035 [US2] Audit `backend/app/videos.py`, `backend/app/watch.py`, `backend/app/stats.py`, `backend/app/flags.py`, `backend/app/config_api.py`, `backend/app/batch.py`, `backend/app/move.py`, and `backend/app/media.py`; move any remaining SQL, selection, batch mutation, move remapping, or statistics logic into the owning service and keep only validation, delegation, and response mapping at the boundary.
+- [X] T036 [US2] Verify shared logic is single-sourced: `backend/app/weights.py` is the only selection implementation, `backend/app/services/stats_service.py` owns `SESSIONS_CTE`/`FOLDER_EXPR`, `backend/app/services/batch_service.py` reuses `catalog_service.fetch_videos`, and `backend/app/services/move_service.py` owns batch remapping; remove duplicate helpers.
+- [X] T037 [US2] Run `uv run pytest tests/unit/services -q` and `uv run pytest tests/ -q`; fix failures without weakening or skipping existing assertions.
 
 **Checkpoint**: User Stories 1 and 2 are both satisfied: contracts are preserved and business rules are centralized.
 
