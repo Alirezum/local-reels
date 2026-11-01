@@ -10,7 +10,7 @@ import random
 import aiosqlite
 
 from .schemas import VideoOut
-from .stats import SESSIONS_CTE
+from .services.stats_service import SESSIONS_CTE
 
 DEFAULT_WEIGHT = 1.0
 SECONDS_PER_MINUTE = 60.0
