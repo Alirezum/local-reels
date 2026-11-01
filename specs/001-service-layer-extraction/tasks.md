@@ -124,11 +124,11 @@ No new models are required: `backend/app/schemas.py` and the persisted schema in
 
 ### Tests for User Story 3
 
-- [ ] T038 [P] [US3] Capture the post-refactor OpenAPI schema to `/tmp/openapi-after.json` per `specs/001-service-layer-extraction/quickstart.md` and diff it against `/tmp/openapi-before.json`; require zero differences and fix any drift.
-- [ ] T039 [P] [US3] Verify no dependency or schema drift with `git diff -- pyproject.toml uv.lock backend/app/db.py frontend/package.json frontend/package-lock.json`; confirm no new runtime dependencies, schema changes, or migrations.
-- [ ] T040 [P] [US3] Verify the frontend contract is unchanged by running `npm test` and `npm run build` in `frontend/` and confirming no files under `frontend/src/` changed.
-- [ ] T041 [US3] Run the full quality gates: `uv run pytest tests/ -q`, `uv run ruff check .`, and frontend `npm test` plus `npm run build`; fix all failures.
-- [ ] T042 [US3] Execute the manual smoke checks in `specs/001-service-layer-extraction/quickstart.md` for listing, random, folders, watch/stats, flags, config, batch, move, and media range; confirm no user-visible changes.
+- [X] T038 [P] [US3] Capture the post-refactor OpenAPI schema to `/tmp/openapi-after.json` per `specs/001-service-layer-extraction/quickstart.md` and diff it against `/tmp/openapi-before.json`; require zero differences and fix any drift.
+- [X] T039 [P] [US3] Verify no dependency or schema drift with `git diff -- pyproject.toml uv.lock backend/app/db.py frontend/package.json frontend/package-lock.json`; confirm no new runtime dependencies, schema changes, or migrations.
+- [X] T040 [P] [US3] Verify the frontend contract is unchanged by running `npm test` and `npm run build` in `frontend/` and confirming no files under `frontend/src/` changed.
+- [X] T041 [US3] Run the full quality gates: `uv run pytest tests/ -q`, `uv run ruff check .`, and frontend `npm test` plus `npm run build`; fix all failures.
+- [X] T042 [US3] Execute the manual smoke checks in `specs/001-service-layer-extraction/quickstart.md` for listing, random, folders, watch/stats, flags, config, batch, move, and media range; confirm no user-visible changes.
 
 **Checkpoint**: All three user stories are satisfied and the refactor is safe to deliver.
 
@@ -138,10 +138,10 @@ No new models are required: `backend/app/schemas.py` and the persisted schema in
 
 **Purpose**: Final cleanup and verification across all stories.
 
-- [ ] T043 [P] Remove unused imports, duplicate helpers, and dead code across `backend/app/` and `tests/`; run `uv run ruff check .`.
-- [ ] T044 [P] Verify service modules remain UI-agnostic with `rg "fastapi|starlette" backend/app/services/` and confirm `backend/app/services/` contains no HTTP response construction.
-- [ ] T045 Verify compatibility imports used by existing tests and callers: `from backend.app.media import _parse_range` and the `backend/app/videos.py` `__all__` re-exports; add coverage only if missing, without changing existing assertions.
-- [ ] T046 Run the final backend and frontend suites from `pyproject.toml` and `frontend/package.json`; confirm all existing backend tests, new service tests, and frontend tests pass.
+- [X] T043 [P] Remove unused imports, duplicate helpers, and dead code across `backend/app/` and `tests/`; run `uv run ruff check .`.
+- [X] T044 [P] Verify service modules remain UI-agnostic with `rg "fastapi|starlette" backend/app/services/` and confirm `backend/app/services/` contains no HTTP response construction.
+- [X] T045 Verify compatibility imports used by existing tests and callers: `from backend.app.media import _parse_range` and the `backend/app/videos.py` `__all__` re-exports; add coverage only if missing, without changing existing assertions.
+- [X] T046 Run the final backend and frontend suites from `pyproject.toml` and `frontend/package.json`; confirm all existing backend tests, new service tests, and frontend tests pass.
 
 ---
 
