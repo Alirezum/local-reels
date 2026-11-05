@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
 import { nextTick } from 'vue'
 
 import { useFeedSession } from '../src/composables/useFeedSession.js'
@@ -492,6 +494,38 @@ test('removeVideo stops after disposal and replacement updates in place', async 
   disposed = true
   await session.removeVideo('moved')
   assert.equal(session.videos.value.length, 2)
+})
+
+test('both feed views delegate session mechanics to useFeedSession', () => {
+  const views = ['ReelsView.vue', 'BatchView.vue'].map((name) => ({
+    name,
+    source: readFileSync(new URL(`../src/views/${name}`, import.meta.url), 'utf8'),
+  }))
+
+  const forbidden = [
+    /composables\/useReelObserver\.js/,
+    /composables\/useWatchTracker\.js/,
+    /composables\/useTransportClock\.js/,
+    /composables\/useMediaControls\.js/,
+    /function\s+onObserverIndex/,
+    /function\s+onReelState/,
+    /function\s+onReelError/,
+    /function\s+scrollByOne/,
+    /\bAHEAD\b/,
+    /\bnextQueueKey\b/,
+    /function\s+trimFront/,
+    /function\s+syncScrollAfterTrim/,
+    /watch\(\s*activeIndex/,
+    /new IntersectionObserver/,
+    /queueKey:\s*\+\+/,
+  ]
+
+  for (const { name, source } of views) {
+    assert.match(source, /composables\/useFeedSession\.js/, `${name} imports useFeedSession`)
+    for (const pattern of forbidden) {
+      assert.doesNotMatch(source, pattern, `${name} still defines ${pattern}`)
+    }
+  }
 })
 
 test('disposed sessions stop appending without touching the feed', async () => {
