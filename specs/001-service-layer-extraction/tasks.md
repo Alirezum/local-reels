@@ -273,3 +273,10 @@ Task: "Verify the frontend contract"
 - No new models, runtime dependencies, database migrations, or frontend source changes are allowed.
 - Commit after each logical group using the repository's conventional commit style.
 - Stop at any checkpoint to validate the story independently.
+
+---
+
+## Phase 7: Convergence
+
+- [X] T047 [US2] Add a route-delegation guard test in `tests/unit/services/test_route_delegation.py` that inspects every router module (`videos`, `watch`, `stats`, `flags`, `config_api`, `batch`, `move`, `media`) and fails if it contains SQL, selection/randomness, batch mutation, move remapping, or statistics logic, or if it imports `SESSIONS_CTE`; also monkeypatch the owning service function and assert the endpoint delegates to it, per US2/AC2 (missing).
+- [X] T048 [US3] Run the `quickstart.md` Definition-of-Done checks end to end: existing backend and frontend tests, `ruff check .`, frontend production build, OpenAPI before/after diff, schema and dependency diff, route-module audit, and service tests; record evidence and tick each box only after it passes, per US3/AC1-3 (partial).

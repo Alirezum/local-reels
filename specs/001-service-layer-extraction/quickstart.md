@@ -175,11 +175,11 @@ uv run pytest tests/unit/services -q
 
 ## Definition of Done
 
-- [ ] Existing backend and frontend tests pass unchanged.
-- [ ] `ruff check .` passes.
-- [ ] Frontend production build succeeds.
-- [ ] OpenAPI contract diff is empty.
-- [ ] No schema or dependency diff.
-- [ ] Route modules contain no SQL, selection, batch mutation, move remapping, or
+- [x] Existing backend and frontend tests pass unchanged.
+- [x] `ruff check .` passes.
+- [x] Frontend production build succeeds.
+- [x] OpenAPI contract diff is empty.
+- [x] No schema or dependency diff.
+- [x] Route modules contain no SQL, selection, batch mutation, move remapping, or
       statistics logic.
-- [ ] New service tests pass.
+- [x] New service tests pass.
