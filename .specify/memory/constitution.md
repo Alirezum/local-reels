@@ -104,6 +104,14 @@ configuration stored in the database MUST take precedence over environment value
 until explicitly changed. Supported media extensions MUST be documented, and media
 MUST be served with HTTP Range support for seeking.
 
+Frontend visual design MUST follow the installed `frontend-design` skill at
+`.agents/skills/frontend-design/SKILL.md` whenever new UI is built or an existing
+interface is materially reshaped. Before implementation, authors MUST produce a short
+design plan covering palette, typography, layout, and guiding principles grounded in
+the product's actual subject matter; choices MUST avoid generic, templated defaults.
+The resulting UI MUST remain responsive, keyboard-accessible, readable at its intended
+contrast, and respectful of reduced-motion preferences.
+
 Media preview and streaming MUST be bounded: large payloads MUST stream rather than
 load wholly into memory, and scans MUST NOT read file contents unless required.
 External tools such as `ffprobe` are optional and MUST NOT be required for playback.
@@ -151,4 +159,4 @@ required at every merge; runtime development guidance is maintained in the READM
 `.specify` templates. The temporary Sync Impact Report MUST be removed before the
 amended constitution is committed.
 
-**Version**: 1.1.0 | **Ratified**: 2026-10-31 | **Last Amended**: 2026-10-31
+**Version**: 1.2.0 | **Ratified**: 2026-10-31 | **Last Amended**: 2026-11-05
