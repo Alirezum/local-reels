@@ -1,18 +1,15 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import ReelItem from '../components/ReelItem.vue'
 import { api } from '../api.js'
-import { useMediaControls } from '../composables/useMediaControls.js'
-import { useReelObserver } from '../composables/useReelObserver.js'
-import { useTransportClock } from '../composables/useTransportClock.js'
-import { useWatchTracker } from '../composables/useWatchTracker.js'
+import { useFeedSession } from '../composables/useFeedSession.js'
 import { keyboardAction } from '../playback.js'
+import { avoidRepeatFirst, filterBroken } from '../utils/feed.js'
 import { formatPlaybackTime } from '../utils/format.js'
-import { buildMediaUrl, scrollFeedBy, topFolderName } from '../utils/media.js'
+import { buildMediaUrl, topFolderName } from '../utils/media.js'
 
 const MOUNT_WINDOW = 2 // only active ± this render a real <video>/<img>
-const AHEAD = 8 // queue the next shuffled round when this few slides remain
 const MAX_SLIDES = 120 // trim slides far behind so an endless session stays light
 const SIZE_KEY = 'lr.batchSize'
 const FOLDER_KEY = 'lr.batchFolder'
@@ -26,14 +23,7 @@ function todayDate() {
 
 const batchDate = todayDate()
 
-const feedEl = ref(null)
-const reelComps = ref([])
-const videos = ref([])
-const activeIndex = ref(0)
-const loading = ref(true)
-const loadError = ref('')
 const config = ref(null)
-const brokenIds = new Set()
 const folders = ref([])
 const moveMenuOpen = ref(false)
 const moving = ref(false)
@@ -48,35 +38,49 @@ const newFolder = ref(localStorage.getItem(FOLDER_KEY) || '')
 const busy = ref(false)
 const actionError = ref('')
 
-const tracker = useWatchTracker()
 let loadVersion = 0
-let nextQueueKey = 0
 let disposed = false
 
-const activeVideo = computed(() => videos.value[activeIndex.value] ?? null)
 const {
+  feedEl,
+  reelComps,
+  videos,
+  activeIndex,
+  loading,
+  loadError,
+  brokenIds,
+  activeVideo,
+  tracker,
   transportTime,
   transportPlaying,
   startTransportClock,
   stopTransportClock,
   transportAction,
-} = useTransportClock({ reelComps, activeIndex, activeVideo })
-const { muted, rotations, toggleMute, rotationFor, rotateActive, toggleFavorite } =
-  useMediaControls({ videos, activeIndex })
-
-function onObserverIndex(idx) {
-  if (idx !== activeIndex.value) {
-    tracker.setPlaying(false)
-    tracker.setActive(videos.value[idx]?.id ?? null)
-    activeIndex.value = idx
-  }
-}
-
-const { bindObserver, disconnectObserver } = useReelObserver({
-  feedEl,
-  isDisposed: () => disposed,
-  isLoading: () => loading.value,
-  onActiveIndex: onObserverIndex,
+  muted,
+  rotations,
+  toggleMute,
+  rotationFor,
+  rotateActive,
+  toggleFavorite,
+  disconnectObserver,
+  onReelState,
+  onReelError,
+  scrollByOne,
+  reset,
+  startFeed,
+  maybeAppend,
+  insertAfterActive,
+  removeVideo,
+  replaceVideo,
+} = useFeedSession({
+  fetchMore: ({ videos: current }) => nextRound(current),
+  maxSlides: MAX_SLIDES,
+  enabled: () => phase.value === 'feed',
+  appendWhileLoading: true,
+  onTrim: (excess, feed) => {
+    const el = feed.value
+    if (excess > 0 && el) el.scrollTop -= excess * el.clientHeight
+  },
 })
 
 const scopeLabel = computed(() => batch.value?.folder || 'All folders')
@@ -86,8 +90,8 @@ const positionLabel = computed(() => {
   return `${(activeIndex.value % total) + 1}/${total}`
 })
 
-function shuffledRound(pool) {
-  const usable = pool.filter((v) => !brokenIds.has(v.id))
+function shuffledRound(pool, lastId = null) {
+  const usable = filterBroken(pool, brokenIds)
   const source = usable.length ? usable : [...pool]
   const round = [...source]
   for (let i = round.length - 1; i > 0; i--) {
@@ -95,52 +99,14 @@ function shuffledRound(pool) {
     ;[round[i], round[j]] = [round[j], round[i]]
   }
   // Avoid playing the same video twice in a row across the round boundary.
-  const lastId = videos.value[videos.value.length - 1]?.id
-  if (round.length > 1 && lastId && round[0].id === lastId) {
-    const swap = round.findIndex((v) => v.id !== lastId)
-    if (swap > 0) [round[0], round[swap]] = [round[swap], round[0]]
-  }
-  return round.map((video) => ({ ...video, queueKey: ++nextQueueKey }))
+  return avoidRepeatFirst(round, lastId)
 }
 
-function trimFront() {
-  const excess = videos.value.length - MAX_SLIDES
-  if (excess <= 0) return 0
-  videos.value = videos.value.slice(excess)
-  activeIndex.value = Math.max(0, activeIndex.value - excess)
-  return excess
-}
-
-function syncScrollAfterTrim(excess) {
-  const feed = feedEl.value
-  if (excess > 0 && feed) feed.scrollTop -= excess * feed.clientHeight
-}
-
-function appendRound() {
+function nextRound(current) {
   const pool = batch.value?.videos ?? []
-  if (!pool.length) return false
-  videos.value = [...videos.value, ...shuffledRound(pool)]
-  return true
+  if (!pool.length) return []
+  return shuffledRound(pool, current[current.length - 1]?.id)
 }
-
-let appending = false
-async function maybeAppendRound() {
-  if (disposed || phase.value !== 'feed' || appending || !videos.value.length) return
-  if (videos.value.length - activeIndex.value - 1 > AHEAD) return
-  appending = true
-  try {
-    if (!appendRound()) return
-    const trimmed = trimFront()
-    await nextTick()
-    if (disposed) return
-    syncScrollAfterTrim(trimmed)
-    bindObserver()
-  } finally {
-    appending = false
-  }
-}
-
-watch(activeIndex, maybeAppendRound)
 
 async function loadFolders(version = loadVersion) {
   try {
@@ -154,21 +120,16 @@ async function loadFolders(version = loadVersion) {
 async function enterFeed(updated, version) {
   if (disposed || version !== loadVersion) return
   batch.value = updated
-  videos.value = []
-  activeIndex.value = 0
-  tracker.setPlaying(false)
   const round = shuffledRound(updated.videos)
-  videos.value = round
-  tracker.setActive(round[0]?.id ?? null)
-  // Render the feed first: bindObserver needs feedEl to exist.
+  // Render the feed first: the observer needs feedEl to exist.
   phase.value = round.length ? 'feed' : 'empty'
-  if (!round.length) return
-  disconnectObserver()
-  await nextTick()
+  if (!round.length) {
+    reset()
+    return
+  }
+  await startFeed(round)
   if (disposed || version !== loadVersion) return
-  bindObserver()
-  tracker.setPlaying(reelComps.value[0]?.isTracking() ?? false)
-  maybeAppendRound()
+  maybeAppend()
 }
 
 async function load() {
@@ -176,11 +137,7 @@ async function load() {
   loading.value = true
   loadError.value = ''
   phase.value = 'loading'
-  disconnectObserver()
-  tracker.setPlaying(false)
-  tracker.setActive(null)
-  videos.value = []
-  activeIndex.value = 0
+  reset()
   batch.value = null
   previous.value = null
   try {
@@ -273,55 +230,25 @@ async function addRandom() {
     batch.value = updated
     if (phase.value !== 'feed') {
       // Refilling an emptied batch: start a fresh shuffled round.
-      activeIndex.value = 0
-      tracker.setPlaying(false)
       const round = shuffledRound(updated.videos)
-      videos.value = round
       if (!round.length) return
-      tracker.setActive(round[0]?.id ?? null)
       phase.value = 'feed'
-      await nextTick()
+      await startFeed(round)
       if (disposed || version !== loadVersion) return
-      bindObserver()
-      tracker.setPlaying(reelComps.value[0]?.isTracking() ?? false)
-      maybeAppendRound()
+      maybeAppend()
       return
     }
     // Slip the new video(s) in right after the current slide so they show
     // up promptly; later rounds pick up the full updated batch anyway.
     const known = new Set(videos.value.map((v) => v.id))
-    const fresh = updated.videos
-      .filter((v) => !known.has(v.id))
-      .map((v) => ({ ...v, queueKey: ++nextQueueKey }))
+    const fresh = updated.videos.filter((v) => !known.has(v.id))
     if (!fresh.length) return
-    videos.value = [
-      ...videos.value.slice(0, activeIndex.value + 1),
-      ...fresh,
-      ...videos.value.slice(activeIndex.value + 1),
-    ]
-    const trimmed = trimFront()
-    await nextTick()
-    if (disposed || version !== loadVersion) return
-    syncScrollAfterTrim(trimmed)
-    bindObserver()
+    await insertAfterActive(fresh)
   } catch (e) {
     if (!disposed && version === loadVersion) actionError.value = e.message
   } finally {
     if (!disposed) busy.value = false
   }
-}
-
-async function dropFromView(videoId) {
-  tracker.setPlaying(false)
-  videos.value = videos.value.filter((v) => v.id !== videoId)
-  if (activeIndex.value > videos.value.length - 1) activeIndex.value = Math.max(0, videos.value.length - 1)
-  tracker.setActive(videos.value[activeIndex.value]?.id ?? null)
-  await nextTick()
-  if (disposed) return
-  bindObserver()
-  const feed = feedEl.value
-  if (feed) feed.scrollTo({ top: activeIndex.value * feed.clientHeight })
-  tracker.setPlaying(reelComps.value[activeIndex.value]?.isTracking() ?? false)
 }
 
 async function removeCurrent() {
@@ -332,24 +259,13 @@ async function removeCurrent() {
   try {
     const updated = await api.batchRemove(batchDate, video.id)
     batch.value = updated
-    await dropFromView(video.id)
+    await removeVideo(video.id)
     if (!videos.value.length) phase.value = 'empty'
   } catch (e) {
     actionError.value = e.message
   } finally {
     busy.value = false
   }
-}
-
-function onReelState({ index, playing }) {
-  if (!disposed && index === activeIndex.value) {
-    tracker.setActive(videos.value[index]?.id ?? null)
-    tracker.setPlaying(playing)
-  }
-}
-
-function onReelError(video) {
-  brokenIds.add(video.id)
 }
 
 async function onBlock(video) {
@@ -359,7 +275,7 @@ async function onBlock(video) {
     return
   }
   brokenIds.add(video.id)
-  await dropFromView(video.id)
+  await removeVideo(video.id)
   if (!videos.value.length) phase.value = 'empty'
   loadFolders()
 }
@@ -375,9 +291,7 @@ async function moveActiveTo(folder) {
     const moved = await tracker.relocate(oldId, () => api.moveVideo(oldId, folder))
     if (disposed || version !== loadVersion) return
     const url = buildMediaUrl(moved.relpath)
-    for (const item of videos.value) {
-      if (item.id === oldId) Object.assign(item, { id: moved.id, relpath: moved.relpath, url })
-    }
+    replaceVideo(oldId, { id: moved.id, relpath: moved.relpath, url })
     // A move gives the file a new ID: swap it inside the stored batch too,
     // otherwise future rounds (and tomorrow's reload) lose this video.
     if (batch.value) {
@@ -405,10 +319,6 @@ async function moveActiveTo(folder) {
   } finally {
     if (!disposed) moving.value = false
   }
-}
-
-function scrollByOne(delta) {
-  scrollFeedBy(feedEl, delta)
 }
 
 function onKeydown(ev) {
