@@ -1,0 +1,404 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/clock.dart';
+import '../../data/media/media_item.dart';
+import '../../data/media/media_repository.dart';
+import '../../data/media/photo_manager_source.dart';
+import '../../data/watch/watch_repository.dart';
+import '../../services/discovery/selection.dart';
+import '../../services/watch/watch_tracker.dart';
+import '../../theme/app_theme.dart';
+import '../settings/hidden_screen.dart';
+import '../settings/settings_screen.dart';
+import 'feed_controller.dart';
+import 'widgets/feed_overlay.dart';
+import 'widgets/reel_page.dart';
+
+class FeedScreen extends StatefulWidget {
+  const FeedScreen({
+    super.key,
+    required this.controller,
+    required this.mediaRepository,
+    required this.watchRepository,
+    required this.photoSource,
+    required this.onChangeSource,
+    required this.onRescan,
+    this.indexing = false,
+    this.indexed = 0,
+    this.total = 0,
+    this.indexingError,
+    this.clock = const SystemClock(),
+  });
+
+  final FeedController controller;
+  final MediaRepository mediaRepository;
+  final WatchRepository watchRepository;
+  final PhotoManagerSource photoSource;
+  final VoidCallback onChangeSource;
+  final Future<void> Function()? onRescan;
+  final bool indexing;
+  final int indexed;
+  final int total;
+  final String? indexingError;
+  final Clock clock;
+
+  @override
+  State<FeedScreen> createState() => _FeedScreenState();
+}
+
+class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
+  late final WatchTracker _tracker;
+  late PageController _pageController;
+  Timer? _tickTimer;
+  int _roundId = 0;
+  bool _appActive = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: widget.controller.index);
+    _roundId = widget.controller.roundId;
+    _tracker = WatchTracker(
+      clock: widget.clock,
+      onEvent: widget.watchRepository.append,
+    );
+    widget.controller.addListener(_onControllerChanged);
+    WidgetsBinding.instance.addObserver(this);
+    _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      unawaited(_tracker.tick());
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant FeedScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      widget.controller.addListener(_onControllerChanged);
+      _roundId = widget.controller.roundId;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final active = state == AppLifecycleState.resumed;
+    if (active == _appActive) {
+      return;
+    }
+    setState(() => _appActive = active);
+    if (!active) {
+      unawaited(_tracker.pause());
+    } else {
+      final rescan = widget.onRescan;
+      if (rescan != null) {
+        unawaited(rescan());
+      }
+    }
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) {
+      return;
+    }
+    if (widget.controller.roundId != _roundId) {
+      _roundId = widget.controller.roundId;
+      _jumpToCurrent();
+    } else {
+      final page = _pageController.hasClients
+          ? (_pageController.page?.round() ?? 0)
+          : 0;
+      if (page != widget.controller.index) {
+        _jumpToCurrent();
+      }
+    }
+    setState(() {});
+  }
+
+  void _jumpToCurrent() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pageController.hasClients) {
+        return;
+      }
+      final target = widget.controller.index;
+      if (_pageController.page?.round() != target) {
+        _pageController.jumpToPage(target);
+      }
+    });
+  }
+
+  void _onPageChanged(int index) {
+    unawaited(_tracker.pause());
+    widget.controller.setIndex(index);
+  }
+
+  void _onPlayingChanged(bool playing, String assetId) {
+    if (playing && widget.controller.current?.assetId == assetId) {
+      unawaited(_tracker.start(assetId));
+    } else {
+      unawaited(_tracker.pause());
+    }
+  }
+
+  void _onItemError(MediaItem item) {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Skipped "${item.displayName}": cannot play offline.'),
+        duration: const Duration(seconds: 3),
+      ),
+    );
+    unawaited(widget.controller.markBrokenAndSkip());
+  }
+
+  Future<void> _openSettings() async {
+    final changeSource = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(
+          controller: widget.controller,
+          mediaRepository: widget.mediaRepository,
+          photoSource: widget.photoSource,
+          onRescan: widget.onRescan,
+        ),
+      ),
+    );
+    if (changeSource == true && mounted) {
+      widget.onChangeSource();
+    }
+  }
+
+  Future<void> _openHidden() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => HiddenScreen(
+          mediaRepository: widget.mediaRepository,
+          photoSource: widget.photoSource,
+        ),
+      ),
+    );
+    if (mounted) {
+      unawaited(widget.controller.load(preserveCurrent: true));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _tickTimer?.cancel();
+    widget.controller.removeListener(_onControllerChanged);
+    unawaited(_tracker.pause());
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    if (controller.loading && controller.items.isEmpty) {
+      return const _FeedLoading();
+    }
+    if (controller.error != null && controller.items.isEmpty) {
+      return _FeedMessage(
+        icon: Icons.error_outline,
+        title: 'The feed could not be loaded',
+        body: controller.error!,
+        actions: [
+          FilledButton(
+            onPressed: () => controller.load(),
+            child: const Text('Try again'),
+          ),
+        ],
+      );
+    }
+    if (controller.items.isEmpty) {
+      return _emptyState();
+    }
+
+    final item = controller.current;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          PageView.builder(
+            controller: _pageController,
+            scrollDirection: Axis.vertical,
+            onPageChanged: _onPageChanged,
+            itemCount: controller.items.length,
+            itemBuilder: (context, index) {
+              final pageItem = controller.items[index];
+              return ReelPage(
+                key: ValueKey(pageItem.assetId),
+                item: pageItem,
+                active: index == controller.index,
+                appActive: _appActive,
+                muted: controller.muted,
+                photoSource: widget.photoSource,
+                onPlayingChanged: _onPlayingChanged,
+                onError: _onItemError,
+              );
+            },
+          ),
+          if (item != null)
+            FeedOverlay(
+              item: item,
+              muted: controller.muted,
+              order: controller.order,
+              onToggleMute: () => unawaited(controller.toggleMute()),
+              onToggleFavorite: () => unawaited(controller.toggleFavorite()),
+              onHide: () => unawaited(controller.hideActive()),
+              onToggleOrder: () => unawaited(
+                controller.setOrder(
+                  controller.order == FeedOrder.weighted
+                      ? FeedOrder.random
+                      : FeedOrder.weighted,
+                ),
+              ),
+              onSettings: () => unawaited(_openSettings()),
+              indexing: widget.indexing,
+              indexed: widget.indexed,
+              total: widget.total,
+              indexingError: widget.indexingError,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyState() {
+    if (widget.indexing) {
+      return _FeedMessage(
+        icon: Icons.hourglass_empty,
+        title: 'Indexing your library',
+        body: widget.total > 0
+            ? 'Found ${widget.indexed} of ${widget.total} items so far. The feed will open as soon as the first videos or photos are ready.'
+            : 'Looking for videos and photos on this device…',
+        showProgress: true,
+      );
+    }
+    return _FeedMessage(
+      icon: Icons.video_library_outlined,
+      title: 'Nothing to watch',
+      body: 'There are no available videos or photos in this source. You can choose another source or restore hidden items.',
+      actions: [
+        FilledButton(
+          onPressed: widget.onChangeSource,
+          child: const Text('Choose another source'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton(
+          onPressed: () => unawaited(_openHidden()),
+          child: const Text('Hidden items'),
+        ),
+        if (widget.onRescan != null) ...[
+          const SizedBox(height: 10),
+          TextButton(
+            onPressed: () => unawaited(widget.onRescan!()),
+            child: const Text('Rescan library'),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _FeedLoading extends StatelessWidget {
+  const _FeedLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: Colors.black,
+      body: Center(
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.4,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FeedMessage extends StatelessWidget {
+  const _FeedMessage({
+    required this.icon,
+    required this.title,
+    required this.body,
+    this.actions = const [],
+    this.showProgress = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final List<Widget> actions;
+  final bool showProgress;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      backgroundColor: AppColors.canvas,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: AppColors.chrome,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.chromeStrong),
+                  ),
+                  child: Icon(icon, size: 30, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  body,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+                if (showProgress) ...[
+                  const SizedBox(height: 22),
+                  const SizedBox(
+                    width: 180,
+                    child: LinearProgressIndicator(
+                      minHeight: 3,
+                      color: AppColors.pink,
+                      backgroundColor: AppColors.chromeStrong,
+                    ),
+                  ),
+                ],
+                if (actions.isNotEmpty) ...[
+                  const SizedBox(height: 26),
+                  ...actions,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

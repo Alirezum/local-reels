@@ -1,0 +1,33 @@
+name: local_reels
+description: Offline reels from your device media library.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.12.0
+  photo_manager: ^3.12.0
+  sqflite: ^2.4.6
+  video_player: ^2.14.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  sqflite_common_ffi: ^2.3.6
+
+flutter:
+  uses-material-design: true
+
+# Tests use sqflite_common_ffi, which links the host's SQLite instead of
+# downloading a prebuilt binary. The Android app uses the platform SQLite.
+hooks:
+  user_defines:
+    sqlite3:
+      source: system

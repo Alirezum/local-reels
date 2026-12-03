@@ -9,6 +9,9 @@ data/
 videos/
 .env
 
+# Built mobile artifacts (the APK is delivered out-of-band)
+dist/
+
 # Node / Vite
 node_modules/
 frontend/dist/
