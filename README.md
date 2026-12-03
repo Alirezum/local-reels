@@ -35,6 +35,15 @@ feed, with accurate stats on what you actually watched.
 - Watch time is tracked *accurately*: only while the active video is actually
   playing, accounting for pauses, tab switches, and page unload
 
+## Native mobile app (offline)
+
+`mobile/` is a Flutter client for Android and iOS that plays the photos and videos
+already on the device, with no server and no network access. It covers the Reels MVP:
+library or album source, full-screen feed, favorites, hide/restore, discovery order,
+and on-device watch history. Build and install instructions are in
+[`mobile/README.md`](mobile/README.md). A debug-signed release APK is produced at
+`dist/local-reels-0.1.0.apk` (gitignored, not part of the source tree).
+
 ## Quickstart (local)
 
 Prerequisites: [uv](https://docs.astral.sh/uv/) (or any Python ≥ 3.10) and Node.js ≥ 18.
