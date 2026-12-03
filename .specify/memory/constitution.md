@@ -112,6 +112,19 @@ the product's actual subject matter; choices MUST avoid generic, templated defau
 The resulting UI MUST remain responsive, keyboard-accessible, readable at its intended
 contrast, and respectful of reduced-motion preferences.
 
+### Native Offline Adapter
+
+A native Flutter client MAY implement the reels experience directly on-device without
+the backend, as an offline-only adapter over the platform media library. It MUST NOT
+add accounts, telemetry, cloud storage, or network access; its release manifest MUST
+NOT request the Android `INTERNET` permission. It MUST read media read-only and MUST
+NOT move, rename, or delete user media. It MUST keep its state in a private on-device
+SQLite database and MUST preserve the documented product contracts for discovery
+weighting, round construction, 30-second view sessions, and the 5-second flush
+cadence in `specs/003-native-reels-mvp/contracts/`. The web app, backend, and HTTP API
+remain unchanged and authoritative for the desktop experience; the native adapter is
+an additional interface, not a replacement.
+
 Media preview and streaming MUST be bounded: large payloads MUST stream rather than
 load wholly into memory, and scans MUST NOT read file contents unless required.
 External tools such as `ffprobe` are optional and MUST NOT be required for playback.
@@ -159,4 +172,4 @@ required at every merge; runtime development guidance is maintained in the READM
 `.specify` templates. The temporary Sync Impact Report MUST be removed before the
 amended constitution is committed.
 
-**Version**: 1.2.0 | **Ratified**: 2026-10-31 | **Last Amended**: 2026-11-05
+**Version**: 1.3.0 | **Ratified**: 2026-10-31 | **Last Amended**: 2026-12-03
