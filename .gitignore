@@ -4,8 +4,8 @@ __pycache__/
 *.pyc
 *.egg-info/
 
-# Local data & media
-data/
+# Local data & media (repo root only; mobile has lib/data and test/data)
+/data/
 videos/
 .env
 
