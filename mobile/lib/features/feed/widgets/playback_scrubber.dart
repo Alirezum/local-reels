@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../services/playback/playback_progress.dart';
 import '../../../theme/app_theme.dart';
+import '../../../widgets/local_reels_ui.dart';
 
-/// Thin transport bar plus current/total time for the active video.
+/// Thin transport rail plus current/total time for the active video.
 ///
 /// Renders nothing while the active item has no meaningful progress, so photos
 /// and unknown durations never show a dead control.
@@ -15,7 +16,6 @@ class PlaybackScrubber extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return ValueListenableBuilder<PlaybackProgress?>(
       valueListenable: progress,
       builder: (context, value, _) {
@@ -32,48 +32,38 @@ class PlaybackScrubber extends StatelessWidget {
           child: ExcludeSemantics(
             child: Column(
               key: const Key('playback-scrubber'),
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: SizedBox(
-                    height: 3,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        const ColoredBox(color: Color(0x33FFFFFF)),
-                        FractionallySizedBox(
-                          alignment: Alignment.centerLeft,
-                          widthFactor: value.fraction.clamp(0.0, 1.0),
-                          child: const DecoratedBox(
-                            decoration: BoxDecoration(gradient: accentGradient),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
                 Row(
-                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text(
                       value.currentLabel,
-                      style: theme.textTheme.labelSmall?.copyWith(
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.2,
+                        letterSpacing: 0.2,
                         color: AppColors.textPrimary,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                     Text(
                       ' / ${value.totalLabel}',
-                      style: theme.textTheme.labelSmall?.copyWith(
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.2,
+                        letterSpacing: 0.2,
                         color: AppColors.textSecondary,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                HairlineProgress(value: value.fraction),
               ],
             ),
           ),

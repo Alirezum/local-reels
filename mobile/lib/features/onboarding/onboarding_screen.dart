@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/media/media_source.dart';
 import '../../data/media/photo_manager_source.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/local_reels_ui.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
@@ -129,192 +131,345 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     widget.onSourceSelected(source);
   }
 
+  void _showPrivacy() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.chrome,
+      barrierColor: AppColors.scrim,
+      builder: (context) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.hairline,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  'Offline and private',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Local Reels never needs a connection. It reads the media you choose, stores its small local database, and nothing else.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const _PrivacyRow(
+                  icon: Icons.wifi_off_rounded,
+                  title: 'No network requests',
+                  body: 'There is no account, no server, and no analytics. The app ships without the INTERNET permission.',
+                ),
+                const _PrivacyRow(
+                  icon: Icons.folder_open_rounded,
+                  title: 'Read-only access',
+                  body: 'Your photos and videos are never moved, renamed, edited, or deleted.',
+                ),
+                const _PrivacyRow(
+                  icon: Icons.shield_outlined,
+                  title: 'Yours to revoke',
+                  body: 'Photo and video access can be changed at any time in system settings.',
+                  last: true,
+                ),
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Got it'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final albums = _albums;
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 36),
-          children: [
-            const _BrandRow(),
-            const SizedBox(height: 36),
-            Text(
-              'Your library.\nYour feed. No cloud.',
-              style: theme.textTheme.displaySmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                height: 1.02,
-                letterSpacing: -1.2,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Local Reels turns the videos and photos already on this phone into a full-screen feed. Everything stays on this device.',
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: AppColors.textSecondary,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 28),
-            const _Feature(
-              icon: Icons.lock_outline,
-              title: 'Private by default',
-              body: 'No account, no server, and no network requests.',
-            ),
-            const _Feature(
-              icon: Icons.visibility_outlined,
-              title: 'Read-only access',
-              body: 'Your media is never moved, renamed, or deleted.',
-            ),
-            const _Feature(
-              icon: Icons.photo_library_outlined,
-              title: 'Your choice of source',
-              body: 'Use the whole library, a folder, or a single album.',
-            ),
-            const SizedBox(height: 28),
-            if (_permission == PermissionScope.limited)
-              _LimitedBanner(onManage: _openSettings),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              _ErrorBanner(message: _error!),
-            ],
-            if (albums == null) ...[
-              const SizedBox(height: 8),
-              FilledButton(
-                onPressed: _loading ? null : _requestAccess,
-                child: _loading
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(
-                        _permission == null
-                            ? 'Allow media access'
-                            : 'Try again',
-                      ),
-              ),
-              if (_requested && _permission == PermissionScope.denied) ...[
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: _openSettings,
-                  child: const Text('Open system settings'),
+      body: Stack(
+        children: [
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: AmbientBeam(height: 340),
+          ),
+          SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
+              children: [
+                const LocalReelsWordmark(),
+                const SizedBox(height: 22),
+                const Center(
+                  child: CustomPaint(
+                    size: Size.square(184),
+                    painter: _LensPainter(),
+                  ),
                 ),
-              ],
-              const SizedBox(height: 12),
-              Text(
-                'Access is requested through the standard system prompt. You can change it later in system settings.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                  height: 1.4,
+                const SizedBox(height: 16),
+                Text(
+                  'Your library. Your screen.\nNothing leaves this device.',
+                  style: theme.textTheme.displaySmall,
                 ),
-              ),
-            ] else ...[
-              Row(
-                children: [
-                  Text(
-                    'CHOOSE A SOURCE',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.textSecondary,
-                      letterSpacing: 1.6,
-                      fontWeight: FontWeight.w700,
+                const SizedBox(height: 14),
+                Text(
+                  'Local Reels plays the photos and videos already on your phone as one full-screen reel. No account, no upload, no network.',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 26),
+                if (albums == null) ...[
+                  FilledButton(
+                    onPressed: _loading ? null : _requestAccess,
+                    child: _loading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.canvas,
+                            ),
+                          )
+                        : Text(
+                            _permission == null
+                                ? 'Allow access to photos and videos'
+                                : 'Try again',
+                          ),
+                  ),
+                  if (_requested && _permission == PermissionScope.denied) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed: _openSettings,
+                      child: const Text('Open system settings'),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Center(
+                    child: TextButton(
+                      onPressed: _showPrivacy,
+                      child: const Text('How offline and privacy work'),
                     ),
                   ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: _loading ? null : _loadAlbums,
-                    child: const Text('Refresh'),
+                  if (_permission == PermissionScope.limited) ...[
+                    const SizedBox(height: 8),
+                    _LimitedBanner(onManage: _openSettings),
+                  ],
+                  if (_error != null) ...[
+                    const SizedBox(height: 10),
+                    _ErrorBanner(message: _error!),
+                  ],
+                  const SizedBox(height: 20),
+                  const _PrivacyCard(),
+                ] else ...[
+                  Row(
+                    children: [
+                      const Expanded(child: AppSectionLabel('Choose a source')),
+                      TextButton(
+                        onPressed: _loading ? null : _loadAlbums,
+                        child: const Text('Refresh'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (_permission == PermissionScope.limited) ...[
+                    _LimitedBanner(onManage: _openSettings),
+                    const SizedBox(height: 10),
+                  ],
+                  if (_error != null) ...[
+                    _ErrorBanner(message: _error!),
+                    const SizedBox(height: 10),
+                  ],
+                  if (albums.isEmpty)
+                    _EmptyAlbums(onRetry: _loadAlbums)
+                  else
+                    AppCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < albums.length; i++) ...[
+                            _AlbumTile(
+                              album: albums[i],
+                              onTap: () => _select(albums[i]),
+                            ),
+                            if (i != albums.length - 1)
+                              const Divider(height: 1, indent: 66),
+                          ],
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 18),
+                  Center(
+                    child: TextButton(
+                      onPressed: _showPrivacy,
+                      child: const Text('How offline and privacy work'),
+                    ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 4),
-              if (albums.isEmpty)
-                _EmptyAlbums(onRetry: _loadAlbums)
-              else
-                ...albums.map(
-                  (album) =>
-                      _AlbumTile(album: album, onTap: () => _select(album)),
+                const SizedBox(height: 24),
+                Text(
+                  'Local Reels never uploads, moves, or deletes your media.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.4,
+                  ),
                 ),
-            ],
-            const SizedBox(height: 24),
-            Text(
-              'Local Reels never uploads, moves, or deletes your media.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-                height: 1.4,
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _BrandRow extends StatelessWidget {
-  const _BrandRow();
+class _LensPainter extends CustomPainter {
+  const _LensPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final hairline = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = AppColors.hairline;
+    final lacquer = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = AppColors.chromeStrong;
+    final dust = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = AppColors.textSecondary;
+    final amber = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = AppColors.gold;
+
+    canvas.drawCircle(center, 84, hairline);
+    canvas.drawCircle(center, 58, lacquer);
+    canvas.drawCircle(center, 22, hairline);
+
+    final r = 84.0;
+    for (final angle in [0.0, math.pi / 2, math.pi, 3 * math.pi / 2]) {
+      final inner = Offset(
+        center.dx + 26 * math.cos(angle),
+        center.dy + 26 * math.sin(angle),
+      );
+      final outer = Offset(
+        center.dx + r * math.cos(angle),
+        center.dy + r * math.sin(angle),
+      );
+      canvas.drawLine(inner, outer, dust);
+    }
+
+    canvas.drawLine(center, Offset(center.dx, center.dy - 84), amber);
+    canvas.drawLine(
+      center,
+      Offset(
+        center.dx + 58 * math.cos(-0.72),
+        center.dy + 58 * math.sin(-0.72),
+      ),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = AppColors.gold.withValues(alpha: 0.5),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _PrivacyCard extends StatelessWidget {
+  const _PrivacyCard();
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 11,
-          height: 11,
-          decoration: const BoxDecoration(
-            gradient: accentGradient,
-            shape: BoxShape.circle,
+    return const AppCard(
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Column(
+        children: [
+          _PrivacyRow(
+            icon: Icons.wifi_off_rounded,
+            title: 'Works offline',
+            body:
+                'Nothing is fetched or sent. The app never needs a connection.',
           ),
-        ),
-        const SizedBox(width: 9),
-        Text(
-          'LOCAL REELS',
-          style: Theme.of(context).textTheme.labelLarge
-              ?.copyWith(letterSpacing: 2.4, fontWeight: FontWeight.w700),
-        ),
-      ],
+          _PrivacyRow(
+            icon: Icons.person_off_outlined,
+            title: 'No account, no upload',
+            body: 'There is no sign-in and no social graph. Your files stay where they are.',
+          ),
+          _PrivacyRow(
+            icon: Icons.shield_outlined,
+            title: 'Access you can take back',
+            body:
+                'Revoke photo and video access in system settings at any time.',
+            last: true,
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _Feature extends StatelessWidget {
-  const _Feature({required this.icon, required this.title, required this.body});
+class _PrivacyRow extends StatelessWidget {
+  const _PrivacyRow({
+    required this.icon,
+    required this.title,
+    required this.body,
+    this.last = false,
+  });
 
   final IconData icon;
   final String title;
   final String body;
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
+        border: last
+            ? null
+            : const Border(bottom: BorderSide(color: AppColors.hairline)),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: AppColors.chrome,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.chromeStrong),
-            ),
-            child: Icon(icon, size: 19, color: AppColors.textSecondary),
-          ),
+          Icon(icon, size: 20, color: AppColors.gold),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
+                Text(title, style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 3),
                 Text(
                   body,
@@ -339,14 +494,14 @@ class _AlbumTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       leading: Container(
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: AppColors.chrome,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.chromeStrong),
+          color: AppColors.chromeStrong,
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.hairline),
         ),
         child: Icon(
           album.isAll
@@ -354,8 +509,8 @@ class _AlbumTile extends StatelessWidget {
               : album.isFolder
               ? Icons.folder_outlined
               : Icons.photo_album_outlined,
-          size: 20,
-          color: AppColors.textSecondary,
+          size: 19,
+          color: AppColors.gold,
         ),
       ),
       title: Text(album.name),
@@ -365,7 +520,11 @@ class _AlbumTile extends StatelessWidget {
             : '${album.count} ${album.count == 1 ? 'item' : 'items'}',
         style: const TextStyle(color: AppColors.textSecondary),
       ),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const Icon(
+        Icons.chevron_right,
+        size: 20,
+        color: AppColors.textSecondary,
+      ),
       onTap: onTap,
     );
   }
@@ -378,14 +537,8 @@ class _LimitedBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.chrome,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.chromeStrong),
-      ),
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
       child: Row(
         children: [
           const Icon(Icons.lock_clock_outlined, color: AppColors.gold),
@@ -411,16 +564,15 @@ class _ErrorBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.danger.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.danger.withValues(alpha: 0.4)),
+        color: AppColors.roseSoft,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.roseLine),
       ),
       child: Text(
         message,
-        style: const TextStyle(color: AppColors.danger, height: 1.35),
+        style: const TextStyle(color: AppColors.rose, height: 1.35),
       ),
     );
   }
@@ -433,24 +585,38 @@ class _EmptyAlbums extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 18),
+    return AppCard(
       child: Column(
         children: [
-          const Icon(
-            Icons.photo_library_outlined,
-            size: 38,
-            color: AppColors.textSecondary,
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: AppColors.chromeStrong,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.hairline),
+            ),
+            child: const Icon(
+              Icons.video_library_outlined,
+              size: 24,
+              color: AppColors.textSecondary,
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+          Text(
+            'No photos or videos yet',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 6),
           const Text(
-            'No videos or photos were found in this library.',
+            'Take a clip or save a photo to this phone, then rescan the library.',
             textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary, height: 1.4),
           ),
-          const SizedBox(height: 12),
-          TextButton(
+          const SizedBox(height: 16),
+          FilledButton(
             onPressed: () => unawaited(onRetry()),
-            child: const Text('Refresh albums'),
+            child: const Text('Rescan library'),
           ),
         ],
       ),
@@ -513,72 +679,88 @@ class _PermissionGateScreenState extends State<PermissionGateScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: AppColors.chrome,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.chromeStrong),
+      body: Stack(
+        children: [
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: AmbientBeam(height: 320),
+          ),
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const LocalReelsWordmark(),
+                  const SizedBox(height: 36),
+                  Center(
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        color: AppColors.chrome,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.hairline),
+                      ),
+                      child: const Icon(
+                        Icons.lock_outline,
+                        size: 28,
+                        color: AppColors.gold,
+                      ),
+                    ),
                   ),
-                  child: const Icon(
-                    Icons.lock_outline,
-                    size: 30,
-                    color: AppColors.textSecondary,
+                  const SizedBox(height: 22),
+                  Text(
+                    'Media access needed',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall,
                   ),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  'Media access needed',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Local Reels needs access to your photos and videos to build the feed for "${widget.source.displayName}". Nothing leaves this device.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: AppColors.textSecondary, height: 1.45),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 16),
-                  _ErrorBanner(message: _error!),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Local Reels needs access to your photos and videos to build the feed for "${widget.source.displayName}". Nothing leaves this device.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                      height: 1.45,
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 16),
+                    _ErrorBanner(message: _error!),
+                  ],
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    onPressed: _busy ? null : _retry,
+                    child: _busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.canvas,
+                            ),
+                          )
+                        : const Text('Try again'),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    onPressed: () async {
+                      await widget.photoSource.openSystemSettings();
+                    },
+                    child: const Text('Open system settings'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: widget.onChangeSource,
+                    child: const Text('Choose another source'),
+                  ),
                 ],
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _busy ? null : _retry,
-                  child: _busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Try again'),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: () async {
-                    await widget.photoSource.openSystemSettings();
-                  },
-                  child: const Text('Open system settings'),
-                ),
-                const SizedBox(height: 10),
-                TextButton(
-                  onPressed: widget.onChangeSource,
-                  child: const Text('Choose another source'),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

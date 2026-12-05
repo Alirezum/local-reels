@@ -16,6 +16,7 @@ import 'features/feed/feed_controller.dart';
 import 'features/feed/feed_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'theme/app_theme.dart';
+import 'widgets/local_reels_ui.dart';
 
 class LocalReelsApp extends StatefulWidget {
   const LocalReelsApp({super.key, this.clock = const SystemClock()});
@@ -372,35 +373,32 @@ class _SplashScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 12,
-              height: 12,
-              decoration: const BoxDecoration(
-                gradient: accentGradient,
-                shape: BoxShape.circle,
-              ),
+      body: Stack(
+        children: [
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: AmbientBeam(height: 320),
+          ),
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const LocalReelsWordmark(),
+                const SizedBox(height: 22),
+                const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.gold,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 14),
-            Text(
-              'LOCAL REELS',
-              style: Theme.of(context).textTheme.labelLarge
-                  ?.copyWith(letterSpacing: 2.6, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 22),
-            const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -416,33 +414,20 @@ class _FatalScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.storage_outlined,
-                  size: 44,
-                  color: AppColors.textSecondary,
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'The local library could not be opened',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  '$message\n\nYour existing history has not been deleted.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: AppColors.textSecondary, height: 1.45),
-                ),
-                const SizedBox(height: 22),
+      body: Stack(
+        children: [
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: AmbientBeam(height: 320),
+          ),
+          SafeArea(
+            child: StatusPanel(
+              icon: Icons.storage_outlined,
+              title: 'The local library could not be opened',
+              body: '$message\n\nYour existing history has not been deleted.',
+              actions: [
                 FilledButton(
                   onPressed: onRetry,
                   child: const Text('Try again'),
@@ -450,7 +435,7 @@ class _FatalScreen extends StatelessWidget {
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -478,66 +463,27 @@ class _IndexingScreen extends StatelessWidget {
     final progress = total > 0 ? (indexed / total).clamp(0.0, 1.0) : null;
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: AppColors.chrome,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.chromeStrong),
-                  ),
-                  child: const Icon(
-                    Icons.photo_library_outlined,
-                    size: 30,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  error == null ? 'Indexing your library' : 'Indexing paused',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  error == null
-                      ? 'Reading "${source.displayName}" on this device. The feed opens as soon as the first items are ready.'
-                      : error!,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: error == null
-                        ? AppColors.textSecondary
-                        : AppColors.danger,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: 220,
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 3,
-                    color: AppColors.pink,
-                    backgroundColor: AppColors.chromeStrong,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  total > 0 ? '$indexed of $total items' : 'Looking for media…',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(height: 26),
+      body: Stack(
+        children: [
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: AmbientBeam(height: 320),
+          ),
+          SafeArea(
+            child: StatusPanel(
+              icon: Icons.photo_library_outlined,
+              title: error == null
+                  ? 'Indexing your library'
+                  : 'Indexing paused',
+              body: error == null
+                  ? 'Reading "${source.displayName}" on this device. The feed opens as soon as the first items are ready.'
+                  : error!,
+              showProgress: true,
+              progressValue: progress,
+              iconColor: error == null ? AppColors.gold : AppColors.rose,
+              actions: [
                 if (error != null) ...[
                   FilledButton(
                     onPressed: onRetry,
@@ -552,7 +498,7 @@ class _IndexingScreen extends StatelessWidget {
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }

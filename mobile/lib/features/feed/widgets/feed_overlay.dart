@@ -5,6 +5,7 @@ import '../../../data/media/media_item.dart';
 import '../../../services/discovery/selection.dart';
 import '../../../services/playback/playback_progress.dart';
 import '../../../theme/app_theme.dart';
+import '../../../widgets/local_reels_ui.dart';
 import 'playback_scrubber.dart';
 
 class FeedOverlay extends StatelessWidget {
@@ -51,7 +52,6 @@ class FeedOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Stack(
       children: [
         Positioned(
@@ -61,20 +61,19 @@ class FeedOverlay extends StatelessWidget {
           child: SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 10, 12, 0),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Expanded(child: _Wordmark()),
-                      _PillButton(
-                        label: order.shortLabel,
+                      const Expanded(child: LocalReelsWordmark()),
+                      CircleIconButton(
                         icon: order == FeedOrder.weighted
-                            ? Icons.auto_awesome
-                            : Icons.shuffle,
-                        onTap: onToggleOrder,
+                            ? Icons.auto_awesome_outlined
+                            : Icons.shuffle_rounded,
                         semanticLabel: 'Switch order. Current: ${order.label}',
+                        onTap: onToggleOrder,
                       ),
                       const SizedBox(width: 8),
                       _FilterButton(
@@ -83,7 +82,7 @@ class FeedOverlay extends StatelessWidget {
                         onTap: onFilters,
                       ),
                       const SizedBox(width: 8),
-                      _CircleButton(
+                      CircleIconButton(
                         icon: Icons.settings_outlined,
                         semanticLabel: 'Settings',
                         onTap: onSettings,
@@ -91,7 +90,7 @@ class FeedOverlay extends StatelessWidget {
                     ],
                   ),
                   if (indexing || indexingError != null) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     _IndexChip(
                       indexing: indexing,
                       indexed: indexed,
@@ -105,46 +104,52 @@ class FeedOverlay extends StatelessWidget {
           ),
         ),
         Positioned(
-          right: 14,
+          right: 12,
           bottom: 26,
           child: SafeArea(
             top: false,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _CircleButton(
-                  icon: Icons.playlist_play_rounded,
+                CircleAction(
+                  icon: Icons.movie_filter_outlined,
+                  label: 'Batch',
                   semanticLabel: 'Daily batch',
                   onTap: onBatch,
                 ),
-                const SizedBox(height: 12),
-                _CircleButton(
+                const SizedBox(height: 14),
+                CircleAction(
                   icon: Icons.insights_outlined,
+                  label: 'Watch',
                   semanticLabel: 'Watch dashboard',
                   onTap: onDashboard,
                 ),
-                const SizedBox(height: 12),
-                _CircleButton(
+                const SizedBox(height: 14),
+                CircleAction(
                   icon: muted
                       ? Icons.volume_off_rounded
                       : Icons.volume_up_rounded,
+                  label: 'Sound',
                   semanticLabel: muted ? 'Unmute videos' : 'Mute videos',
                   onTap: onToggleMute,
+                  active: !muted,
                 ),
-                const SizedBox(height: 12),
-                _CircleButton(
+                const SizedBox(height: 14),
+                CircleAction(
                   icon: item.favorite
                       ? Icons.favorite_rounded
                       : Icons.favorite_border_rounded,
-                  iconColor: item.favorite ? AppColors.pink : Colors.white,
+                  label: 'Keep',
                   semanticLabel: item.favorite
                       ? 'Remove from favorites'
                       : 'Add to favorites',
                   onTap: onToggleFavorite,
+                  active: item.favorite,
                 ),
-                const SizedBox(height: 12),
-                _CircleButton(
+                const SizedBox(height: 14),
+                CircleAction(
                   icon: Icons.visibility_off_outlined,
+                  label: 'Cut',
                   semanticLabel: 'Hide this item',
                   onTap: onHide,
                 ),
@@ -153,8 +158,8 @@ class FeedOverlay extends StatelessWidget {
           ),
         ),
         Positioned(
-          left: 20,
-          right: 92,
+          left: 16,
+          right: 88,
           bottom: 28,
           child: SafeArea(
             top: false,
@@ -163,25 +168,35 @@ class FeedOverlay extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
+                  _metaLabel(item),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.9,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
                   item.displayName,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    height: 1.15,
-                  ),
+                  style: Theme.of(context).textTheme.displaySmall
+                      ?.copyWith(fontSize: 30, height: 1.08),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  _subtitle(item),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                if (item.albumPath.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Album: ${item.albumPath}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: AppColors.textSecondary),
                   ),
-                ),
-                const SizedBox(height: 10),
+                ],
+                const SizedBox(height: 16),
                 PlaybackScrubber(progress: progress),
               ],
             ),
@@ -191,13 +206,10 @@ class FeedOverlay extends StatelessWidget {
     );
   }
 
-  String _subtitle(MediaItem item) {
-    final parts = <String>[item.mediaType.label];
+  String _metaLabel(MediaItem item) {
+    final parts = <String>[item.mediaType.label.toUpperCase()];
     if (item.isVideo && item.durationMs > 0) {
       parts.add(_formatDuration(item.duration));
-    }
-    if (item.albumPath.isNotEmpty) {
-      parts.add(item.albumPath);
     }
     return parts.join('  ·  ');
   }
@@ -206,40 +218,6 @@ class FeedOverlay extends StatelessWidget {
     final minutes = duration.inMinutes;
     final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
     return '$minutes:$seconds';
-  }
-}
-
-class _Wordmark extends StatelessWidget {
-  const _Wordmark();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 9,
-          height: 9,
-          decoration: const BoxDecoration(
-            gradient: accentGradient,
-            shape: BoxShape.circle,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            'LOCAL REELS',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              letterSpacing: 2.2,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-        ),
-      ],
-    );
   }
 }
 
@@ -264,11 +242,11 @@ class _IndexChip extends StatelessWidget {
         ? 'Indexing $indexed / $total'
         : 'Indexing…';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.chrome.withValues(alpha: 0.86),
+        color: AppColors.chrome.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.chromeStrong),
+        border: Border.all(color: AppColors.hairline),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -279,71 +257,26 @@ class _IndexChip extends StatelessWidget {
               height: 12,
               child: CircularProgressIndicator(
                 strokeWidth: 1.8,
-                color: AppColors.pink,
+                color: AppColors.gold,
               ),
             )
           else
             Icon(
               error != null ? Icons.error_outline : Icons.check_circle_outline,
               size: 14,
-              color: error != null ? AppColors.danger : AppColors.textSecondary,
+              color: error != null ? AppColors.rose : AppColors.textSecondary,
             ),
           const SizedBox(width: 8),
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: error != null ? AppColors.danger : AppColors.textSecondary,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: error != null ? AppColors.rose : AppColors.textSecondary,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PillButton extends StatelessWidget {
-  const _PillButton({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-    required this.semanticLabel,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-  final String semanticLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: semanticLabel,
-      child: Material(
-        color: const Color(0x66000000),
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 15, color: AppColors.textSecondary),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -366,23 +299,23 @@ class _FilterButton extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        _CircleButton(
+        CircleIconButton(
           icon: active ? Icons.filter_alt : Icons.filter_alt_outlined,
           semanticLabel: label,
-          iconColor: active ? AppColors.gold : Colors.white,
           onTap: onTap,
+          active: active,
         ),
         if (active)
           Positioned(
-            top: -2,
-            right: -2,
+            top: -3,
+            right: -3,
             child: Container(
               constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
               padding: const EdgeInsets.symmetric(horizontal: 5),
               decoration: BoxDecoration(
-                gradient: accentGradient,
+                color: AppColors.gold,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: Colors.black54),
+                border: Border.all(color: AppColors.canvas, width: 2),
               ),
               alignment: Alignment.center,
               child: Text(
@@ -390,50 +323,12 @@ class _FilterButton extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: AppColors.canvas,
                 ),
               ),
             ),
           ),
       ],
-    );
-  }
-}
-
-class _CircleButton extends StatelessWidget {
-  const _CircleButton({
-    required this.icon,
-    required this.semanticLabel,
-    required this.onTap,
-    this.iconColor = Colors.white,
-  });
-
-  final IconData icon;
-  final String semanticLabel;
-  final VoidCallback onTap;
-  final Color iconColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: semanticLabel,
-      child: Tooltip(
-        message: semanticLabel,
-        child: Material(
-          color: const Color(0x66000000),
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: Icon(icon, size: 23, color: iconColor),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

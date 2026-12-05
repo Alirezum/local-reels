@@ -8,6 +8,7 @@ import '../../data/media/media_repository.dart';
 import '../../data/watch/watch_repository.dart';
 import '../../services/stats/dashboard_stats.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/local_reels_ui.dart';
 import 'dashboard_controller.dart';
 import 'widgets/activity_chart.dart';
 import 'widgets/folder_chart.dart';
@@ -64,59 +65,97 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Watch dashboard'),
-        actions: [
-          ListenableBuilder(
-            listenable: _controller,
-            builder: (context, _) {
-              return IconButton(
-                tooltip: 'Refresh dashboard',
-                onPressed: _controller.loading
-                    ? null
-                    : () => unawaited(_controller.refresh()),
-                icon: _controller.loading
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh),
-              );
-            },
-          ),
-        ],
-      ),
-      body: ListenableBuilder(
-        listenable: _controller,
-        builder: (context, _) {
-          final stats = _controller.stats;
-          if (stats == null) {
-            if (_controller.error != null && !_controller.loading) {
-              return _DashboardMessage(
-                icon: Icons.error_outline,
-                title: 'The dashboard could not be loaded',
-                body: _controller.error!,
-                action: FilledButton(
-                  onPressed: () => unawaited(_controller.load()),
-                  child: const Text('Try again'),
+      backgroundColor: AppColors.canvas,
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: _controller,
+          builder: (context, _) {
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  child: Row(
+                    children: [
+                      CircleIconButton(
+                        icon: Icons.arrow_back,
+                        semanticLabel: 'Back',
+                        onTap: () => Navigator.of(context).pop(),
+                      ),
+                      const Expanded(
+                        child: Center(child: LocalReelsWordmark()),
+                      ),
+                      _RefreshButton(controller: _controller),
+                    ],
+                  ),
                 ),
-              );
-            }
-            return const Center(
-              child: SizedBox(
-                width: 26,
-                height: 26,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.4,
-                  color: AppColors.textSecondary,
-                ),
-              ),
+                Expanded(child: _buildBody(context)),
+              ],
             );
-          }
-          return _DashboardBody(controller: _controller, stats: stats);
-        },
+          },
+        ),
       ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    final stats = _controller.stats;
+    if (stats == null) {
+      if (_controller.error != null && !_controller.loading) {
+        return StatusPanel(
+          icon: Icons.error_outline,
+          iconColor: AppColors.rose,
+          title: 'The dashboard could not be loaded',
+          body: _controller.error!,
+          actions: [
+            FilledButton(
+              onPressed: () => unawaited(_controller.load()),
+              child: const Text('Try again'),
+            ),
+          ],
+        );
+      }
+      return const Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: AppColors.gold,
+          ),
+        ),
+      );
+    }
+    return _DashboardBody(controller: _controller, stats: stats);
+  }
+}
+
+class _RefreshButton extends StatelessWidget {
+  const _RefreshButton({required this.controller});
+
+  final DashboardController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    if (controller.loading) {
+      return const SizedBox(
+        width: 44,
+        height: 44,
+        child: Center(
+          child: SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.gold,
+            ),
+          ),
+        ),
+      );
+    }
+    return CircleIconButton(
+      icon: Icons.refresh_rounded,
+      semanticLabel: 'Refresh dashboard',
+      onTap: () => unawaited(controller.refresh()),
     );
   }
 }
@@ -132,10 +171,21 @@ class _DashboardBody extends StatelessWidget {
     final summary = stats.summary;
     final rangeLabel = 'Last ${controller.rangeDays} days';
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
       children: [
+        Text(
+          'Watch dashboard',
+          style: Theme.of(context).textTheme.displaySmall,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          "Everything you've watched on this phone.",
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 24),
         _SummaryGrid(summary: summary),
-        const SizedBox(height: 18),
+        const SizedBox(height: 34),
         if (!stats.hasHistory)
           const _EmptyHistory()
         else ...[
@@ -143,24 +193,21 @@ class _DashboardBody extends StatelessWidget {
             title: 'Activity',
             subtitle: '$rangeLabel  ·  summary and top items stay all-time.',
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: SegmentedButton<int>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: 7, label: Text('7 days')),
-                    ButtonSegment(value: 30, label: Text('30 days')),
-                    ButtonSegment(value: 90, label: Text('90 days')),
-                  ],
-                  selected: {controller.rangeDays},
-                  onSelectionChanged: (selection) {
-                    unawaited(controller.setRange(selection.first));
-                  },
-                ),
-              ),
-            ],
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: 7, label: Text('7 days')),
+                ButtonSegment(value: 30, label: Text('30 days')),
+                ButtonSegment(value: 90, label: Text('90 days')),
+              ],
+              selected: {controller.rangeDays},
+              onSelectionChanged: (selection) {
+                unawaited(controller.setRange(selection.first));
+              },
+            ),
           ),
           const SizedBox(height: 10),
           Row(
@@ -190,7 +237,7 @@ class _DashboardBody extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           ActivityChart(
             data: controller.activity,
             grouping: controller.grouping,
@@ -209,30 +256,35 @@ class _DashboardBody extends StatelessWidget {
                 ],
             ],
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 30),
           const _SectionHeader(
             title: 'Most watched',
             subtitle: 'All time, top 10 by watch time.',
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           if (stats.top.isEmpty)
             const Text(
               'No items have been watched yet.',
               style: TextStyle(color: AppColors.textSecondary),
             )
           else
-            for (var i = 0; i < stats.top.length; i++)
-              _TopItemRow(
-                rank: i + 1,
-                item: stats.top[i],
-                maxWatchedMs: stats.top.first.watchedMs,
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Column(
+                children: [
+                  for (var i = 0; i < stats.top.length; i++) ...[
+                    _TopItemRow(rank: i + 1, item: stats.top[i]),
+                    if (i != stats.top.length - 1) const Divider(height: 1),
+                  ],
+                ],
               ),
-          const SizedBox(height: 22),
+            ),
+          const SizedBox(height: 30),
           _SectionHeader(
             title: 'Folders',
             subtitle: '$rangeLabel  ·  top-level folders include subfolders.',
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           FolderChart(folders: stats.folders),
           _DataTableTile(
             title: 'Folder data',
@@ -261,45 +313,50 @@ class _SummaryGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
+        StatCard(
+          label: 'Watch time, all time',
+          value: formatWatchDuration(summary.totalWatchedMs),
+          caption: 'Watched',
+          hero: true,
+        ),
+        const SizedBox(height: 12),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: StatCard(
-                label: 'Watched',
-                value: formatWatchDuration(summary.totalWatchedMs),
-                caption: 'All time',
-                icon: Icons.schedule,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: StatCard(
-                label: 'Views',
+                label: 'Reels watched',
                 value: '${summary.totalViews}',
                 caption: '30-second sessions',
-                icon: Icons.play_circle_outline,
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
+            const SizedBox(width: 12),
             Expanded(
               child: StatCard(
                 label: 'Items watched',
                 value: '${summary.distinctItems}',
                 caption: 'With play history',
-                icon: Icons.movie_outlined,
               ),
             ),
-            const SizedBox(width: 10),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Expanded(
               child: StatCard(
                 label: 'Average view',
                 value: formatWatchDuration(summary.averageMsPerView.round()),
                 caption: 'Per view',
-                icon: Icons.timelapse,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: StatCard(
+                label: 'All-time views',
+                value: '${summary.totalViews}',
+                caption: 'Every play session',
               ),
             ),
           ],
@@ -321,17 +378,13 @@ class _SectionHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 3),
+        Text(title, style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 4),
         Text(
           subtitle,
           style: theme.textTheme.bodySmall?.copyWith(
             color: AppColors.textSecondary,
+            height: 1.4,
           ),
         ),
       ],
@@ -340,87 +393,42 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _TopItemRow extends StatelessWidget {
-  const _TopItemRow({
-    required this.rank,
-    required this.item,
-    required this.maxWatchedMs,
-  });
+  const _TopItemRow({required this.rank, required this.item});
 
   final int rank;
   final TopWatchedItem item;
-  final int maxWatchedMs;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final factor = maxWatchedMs <= 0
-        ? 0.0
-        : (item.watchedMs / maxWatchedMs).clamp(0.0, 1.0);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: AppColors.chrome,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.chromeStrong),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 24,
+            width: 30,
             child: Text(
-              '$rank',
-              style: theme.textTheme.labelLarge?.copyWith(
+              rank.toString().padLeft(2, '0'),
+              style: theme.textTheme.labelSmall?.copyWith(
                 color: AppColors.textSecondary,
-                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.displayName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    height: 5,
-                    color: AppColors.chromeStrong,
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      widthFactor: factor,
-                      child: Container(
-                        decoration: const BoxDecoration(
-                          gradient: accentGradient,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  '${item.views} ${item.views == 1 ? 'view' : 'views'}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
+            child: Text(
+              item.displayName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium,
             ),
           ),
           const SizedBox(width: 10),
           Text(
             formatWatchDuration(item.watchedMs),
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w700,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: AppColors.textSecondary,
+              letterSpacing: 0.2,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -451,8 +459,9 @@ class _DataTableTile extends StatelessWidget {
         childrenPadding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
         title: Text(
           title,
-          style: theme.textTheme.labelLarge?.copyWith(
+          style: theme.textTheme.labelMedium?.copyWith(
             color: AppColors.textSecondary,
+            letterSpacing: 0.4,
           ),
         ),
         children: [
@@ -475,13 +484,13 @@ class _DataTableTile extends StatelessWidget {
                       textAlign: i == 0 ? TextAlign.left : TextAlign.right,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.4,
                       ),
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             for (final row in rows)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
@@ -496,6 +505,9 @@ class _DataTableTile extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
+                            color: i == 0
+                                ? AppColors.textPrimary
+                                : AppColors.textSecondary,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -516,27 +528,25 @@ class _EmptyHistory extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.chrome,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.chromeStrong),
-      ),
+    return AppCard(
       child: Column(
         children: [
-          const Icon(
-            Icons.insights_outlined,
-            size: 38,
-            color: AppColors.textSecondary,
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'No watch history yet',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: AppColors.chromeStrong,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.hairline),
+            ),
+            child: const Icon(
+              Icons.insights_outlined,
+              size: 24,
+              color: AppColors.gold,
             ),
           ),
+          const SizedBox(height: 16),
+          Text('No watch history yet', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(
             'Play a few videos and come back. Views, watch time, top items, and folder totals are derived from the playback history stored on this device.',
@@ -552,54 +562,6 @@ class _EmptyHistory extends StatelessWidget {
             style: TextStyle(color: AppColors.textSecondary),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _DashboardMessage extends StatelessWidget {
-  const _DashboardMessage({
-    required this.icon,
-    required this.title,
-    required this.body,
-    this.action,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 40, color: AppColors.textSecondary),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-                height: 1.4,
-              ),
-            ),
-            if (action != null) ...[const SizedBox(height: 20), action!],
-          ],
-        ),
       ),
     );
   }

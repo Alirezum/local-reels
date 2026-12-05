@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../theme/app_theme.dart';
+import '../../../widgets/local_reels_ui.dart';
 
 class StatCard extends StatelessWidget {
   const StatCard({
@@ -9,54 +10,58 @@ class StatCard extends StatelessWidget {
     required this.value,
     this.caption,
     this.icon,
+    this.hero = false,
   });
 
   final String label;
   final String value;
   final String? caption;
   final IconData? icon;
+  final bool hero;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.chrome,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.chromeStrong),
-      ),
+    return AppCard(
+      padding: EdgeInsets.all(hero ? 22 : 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: 17, color: AppColors.textSecondary),
-            const SizedBox(height: 8),
-          ],
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              if (icon != null)
+                Icon(icon, size: 16, color: AppColors.textSecondary),
+            ],
+          ),
+          SizedBox(height: hero ? 10 : 6),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.4,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: AppColors.textSecondary,
-              letterSpacing: 0.4,
-            ),
+            style: hero
+                ? theme.textTheme.displayLarge
+                : theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
           ),
           if (caption != null) ...[
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Text(
               caption!,
-              style: theme.textTheme.bodySmall?.copyWith(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
                 color: AppColors.textSecondary,
-                height: 1.3,
+                letterSpacing: 0.3,
               ),
             ),
           ],

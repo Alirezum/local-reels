@@ -7,6 +7,7 @@ import '../../data/media/media_item.dart';
 import '../../data/media/media_repository.dart';
 import '../../data/media/photo_manager_source.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/local_reels_ui.dart';
 
 class HiddenScreen extends StatefulWidget {
   const HiddenScreen({
@@ -51,97 +52,143 @@ class _HiddenScreenState extends State<HiddenScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Hidden items')),
-      body: FutureBuilder<List<MediaItem>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2.2),
+      backgroundColor: AppColors.canvas,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: Row(
+                children: [
+                  CircleIconButton(
+                    icon: Icons.arrow_back,
+                    semanticLabel: 'Back',
+                    onTap: () => Navigator.of(context).pop(),
+                  ),
+                  const Expanded(child: Center(child: LocalReelsWordmark())),
+                  const SizedBox(width: 44),
+                ],
               ),
-            );
-          }
-          if (snapshot.hasError) {
-            return _message(
-              icon: Icons.error_outline,
-              title: 'Could not load hidden items',
-              body: snapshot.error.toString(),
-              action: TextButton(
-                onPressed: _reload,
-                child: const Text('Try again'),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Hidden items',
+                    style: Theme.of(context).textTheme.displaySmall,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Restore anything you cut from the feed.',
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: AppColors.textSecondary),
+                  ),
+                ],
               ),
-            );
-          }
-          final items = snapshot.data ?? const <MediaItem>[];
-          if (items.isEmpty) {
-            return _message(
-              icon: Icons.visibility_outlined,
-              title: 'No hidden items',
-              body: 'Items you hide from the feed appear here so you can restore them later.',
-            );
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return ListTile(
-                leading: _Thumb(item: item, photoSource: widget.photoSource),
-                title: Text(
-                  item.displayName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  '${item.mediaType.label}${item.albumPath.isEmpty ? '' : '  ·  ${item.albumPath}'}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: TextButton(
-                  onPressed: () => unawaited(_restore(item)),
-                  child: const Text('Restore'),
-                ),
-              );
-            },
-          );
-        },
+            ),
+            Expanded(
+              child: FutureBuilder<List<MediaItem>>(
+                future: _future,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(
+                      child: SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.gold,
+                        ),
+                      ),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return StatusPanel(
+                      icon: Icons.error_outline,
+                      title: 'Could not load hidden items',
+                      body: snapshot.error.toString(),
+                      actions: [
+                        FilledButton(
+                          onPressed: _reload,
+                          child: const Text('Try again'),
+                        ),
+                      ],
+                    );
+                  }
+                  final items = snapshot.data ?? const <MediaItem>[];
+                  if (items.isEmpty) {
+                    return const StatusPanel(
+                      icon: Icons.visibility_outlined,
+                      title: 'No hidden items',
+                      body: 'Items you hide from the feed appear here so you can restore them later.',
+                    );
+                  }
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                    children: [
+                      AppCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 4,
+                        ),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < items.length; i++) ...[
+                              _HiddenTile(
+                                item: items[i],
+                                photoSource: widget.photoSource,
+                                onRestore: () => unawaited(_restore(items[i])),
+                              ),
+                              if (i != items.length - 1)
+                                const Divider(height: 1, indent: 76),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
 
-  Widget _message({
-    required IconData icon,
-    required String title,
-    required String body,
-    Widget? action,
-  }) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 40, color: AppColors.textSecondary),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: AppColors.textSecondary, height: 1.4),
-            ),
-            if (action != null) ...[const SizedBox(height: 16), action],
-          ],
-        ),
+class _HiddenTile extends StatelessWidget {
+  const _HiddenTile({
+    required this.item,
+    required this.photoSource,
+    required this.onRestore,
+  });
+
+  final MediaItem item;
+  final PhotoManagerSource photoSource;
+  final VoidCallback onRestore;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      leading: _Thumb(item: item, photoSource: photoSource),
+      title: Text(
+        item.displayName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        '${item.mediaType.label}${item.albumPath.isEmpty ? '' : '  ·  ${item.albumPath}'}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: TextButton(
+        onPressed: onRestore,
+        child: const Text('Restore', style: TextStyle(color: AppColors.gold)),
       ),
     );
   }
@@ -156,10 +203,10 @@ class _Thumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
       child: SizedBox(
-        width: 48,
-        height: 48,
+        width: 52,
+        height: 52,
         child: FutureBuilder<Uint8List?>(
           future: photoSource.thumbnailFor(
             item.assetId,

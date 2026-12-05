@@ -10,6 +10,7 @@ import '../../data/media/photo_manager_source.dart';
 import '../../data/watch/watch_repository.dart';
 import '../../services/discovery/selection.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/local_reels_ui.dart';
 import '../batch/batch_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../feed/feed_controller.dart';
@@ -42,145 +43,231 @@ class SettingsScreen extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         return Scaffold(
-          appBar: AppBar(title: const Text('Settings')),
-          body: ListView(
-            padding: const EdgeInsets.only(bottom: 32),
-            children: [
-              const _SectionHeader('Source'),
-              ListTile(
-                leading: const Icon(Icons.photo_library_outlined),
-                title: Text(controller.source.displayName),
-                subtitle: Text(
-                  [
-                    controller.source.kindLabel,
-                    if (controller.source.isFolder) 'includes subfolders',
-                    controller.source.permissionLabel,
-                  ].join('  ·  '),
+          backgroundColor: AppColors.canvas,
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
+              children: [
+                _SettingsTopBar(onBack: () => Navigator.of(context).pop()),
+                const SizedBox(height: 22),
+                Text(
+                  'Settings',
+                  style: Theme.of(context).textTheme.displaySmall,
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => unawaited(_changeSource(context)),
-              ),
-              const Divider(height: 1),
-              const _SectionHeader('Filters'),
-              ListTile(
-                leading: Icon(
-                  controller.filterActive
-                      ? Icons.filter_alt
-                      : Icons.filter_alt_outlined,
+                const SizedBox(height: 6),
+                Text(
+                  'Your source, playback, and local library.',
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: AppColors.textSecondary),
                 ),
-                title: const Text('Feed filters'),
-                subtitle: Text(_filterSummary(controller)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => unawaited(FilterSheet.show(context, controller)),
-              ),
-              const Divider(height: 1),
-              const _SectionHeader('Watch'),
-              ListTile(
-                leading: const Icon(Icons.playlist_play_rounded),
-                title: const Text('Daily batch'),
-                subtitle: const Text(
-                  'A fixed set of random media for today, including actions.',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => unawaited(_openBatch(context)),
-              ),
-              ListTile(
-                leading: const Icon(Icons.insights_outlined),
-                title: const Text('Watch dashboard'),
-                subtitle: const Text(
-                  'All-time totals, activity, top items, and folders.',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => unawaited(_openDashboard(context)),
-              ),
-              const Divider(height: 1),
-              const _SectionHeader('Playback'),
-              SwitchListTile(
-                secondary: Icon(
-                  controller.muted
-                      ? Icons.volume_off_rounded
-                      : Icons.volume_up_rounded,
-                ),
-                title: const Text('Mute videos'),
-                subtitle: const Text(
-                  'Applies to every video and is remembered.',
-                ),
-                value: controller.muted,
-                onChanged: (_) => unawaited(controller.toggleMute()),
-              ),
-              const _SectionHeader('Discovery order'),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: SegmentedButton<FeedOrder>(
-                  segments: const [
-                    ButtonSegment(
-                      value: FeedOrder.weighted,
-                      label: Text('Less watched first'),
-                      icon: Icon(Icons.auto_awesome, size: 16),
+                const SizedBox(height: 28),
+                const AppSectionLabel('Source'),
+                const SizedBox(height: 8),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: const Icon(Icons.photo_library_outlined),
+                    title: Text(controller.source.displayName),
+                    subtitle: Text(
+                      [
+                        controller.source.kindLabel,
+                        if (controller.source.isFolder) 'includes subfolders',
+                        controller.source.permissionLabel,
+                      ].join('  ·  '),
                     ),
-                    ButtonSegment(
-                      value: FeedOrder.random,
-                      label: Text('Random'),
-                      icon: Icon(Icons.shuffle, size: 16),
+                    trailing: const Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: AppColors.textSecondary,
                     ),
-                  ],
-                  selected: {controller.order},
-                  onSelectionChanged: (selection) {
-                    unawaited(controller.setOrder(selection.first));
-                  },
+                    onTap: () => unawaited(_changeSource(context)),
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Text(
+                const SizedBox(height: 24),
+                const AppSectionLabel('Filters'),
+                const SizedBox(height: 8),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: Icon(
+                      controller.filterActive
+                          ? Icons.filter_alt
+                          : Icons.filter_alt_outlined,
+                      color: controller.filterActive
+                          ? AppColors.gold
+                          : AppColors.textSecondary,
+                    ),
+                    title: const Text('Feed filters'),
+                    subtitle: Text(_filterSummary(controller)),
+                    trailing: const Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
+                    onTap: () =>
+                        unawaited(FilterSheet.show(context, controller)),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const AppSectionLabel('Watch'),
+                const SizedBox(height: 8),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.movie_filter_outlined),
+                        title: const Text('Daily batch'),
+                        subtitle: const Text(
+                          'A fixed set of random media for today, including actions.',
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
+                        onTap: () => unawaited(_openBatch(context)),
+                      ),
+                      const Divider(height: 1, indent: 56),
+                      ListTile(
+                        leading: const Icon(Icons.insights_outlined),
+                        title: const Text('Watch dashboard'),
+                        subtitle: const Text(
+                          'All-time totals, activity, top items, and folders.',
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
+                        onTap: () => unawaited(_openDashboard(context)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const AppSectionLabel('Playback'),
+                const SizedBox(height: 8),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: SwitchListTile(
+                    secondary: Icon(
+                      controller.muted
+                          ? Icons.volume_off_rounded
+                          : Icons.volume_up_rounded,
+                    ),
+                    title: const Text('Mute videos'),
+                    subtitle: const Text(
+                      'Applies to every video and is remembered.',
+                    ),
+                    value: controller.muted,
+                    onChanged: (_) => unawaited(controller.toggleMute()),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const AppSectionLabel('Discovery order'),
+                const SizedBox(height: 8),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      _OrderRow(
+                        icon: Icons.auto_awesome_outlined,
+                        title: 'Less watched first',
+                        selected: controller.order == FeedOrder.weighted,
+                        onTap: () =>
+                            unawaited(controller.setOrder(FeedOrder.weighted)),
+                      ),
+                      const Divider(height: 1, indent: 56),
+                      _OrderRow(
+                        icon: Icons.shuffle_rounded,
+                        title: 'Random',
+                        selected: controller.order == FeedOrder.random,
+                        onTap: () =>
+                            unawaited(controller.setOrder(FeedOrder.random)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
                   controller.order == FeedOrder.weighted
                       ? 'Never-watched media appears first on average; heavily watched media stays eligible but appears later.'
                       : 'Every eligible item is equally likely at every position.',
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: AppColors.textSecondary, height: 1.4),
                 ),
-              ),
-              const Divider(height: 1),
-              const _SectionHeader('Library'),
-              ListTile(
-                leading: const Icon(Icons.visibility_off_outlined),
-                title: const Text('Hidden items'),
-                subtitle: const Text('Review and restore media you hid.'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => unawaited(_openHidden(context)),
-              ),
-              ListTile(
-                leading: const Icon(Icons.refresh),
-                title: const Text('Refresh feed'),
-                subtitle: const Text(
-                  'Rebuild the current round from local data.',
-                ),
-                onTap: () => unawaited(controller.load(preserveCurrent: true)),
-              ),
-              if (onRescan != null)
-                ListTile(
-                  leading: const Icon(Icons.sync),
-                  title: const Text('Rescan library'),
-                  subtitle: const Text(
-                    'Look for new and removed media in the active source.',
+                const SizedBox(height: 24),
+                const AppSectionLabel('Library'),
+                const SizedBox(height: 8),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.visibility_off_outlined),
+                        title: const Text('Hidden items'),
+                        subtitle: const Text(
+                          'Review and restore media you hid.',
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
+                        onTap: () => unawaited(_openHidden(context)),
+                      ),
+                      const Divider(height: 1, indent: 56),
+                      ListTile(
+                        leading: const Icon(Icons.refresh),
+                        title: const Text('Refresh feed'),
+                        subtitle: const Text(
+                          'Rebuild the current round from local data.',
+                        ),
+                        onTap: () =>
+                            unawaited(controller.load(preserveCurrent: true)),
+                      ),
+                      if (onRescan != null) ...[
+                        const Divider(height: 1, indent: 56),
+                        ListTile(
+                          leading: const Icon(Icons.sync),
+                          title: const Text('Rescan library'),
+                          subtitle: const Text(
+                            'Look for new and removed media in the active source.',
+                          ),
+                          onTap: () => unawaited(onRescan!()),
+                        ),
+                      ],
+                    ],
                   ),
-                  onTap: () => unawaited(onRescan!()),
                 ),
-              const Divider(height: 1),
-              const _SectionHeader('About'),
-              const ListTile(
-                leading: Icon(Icons.lock_outline),
-                title: Text('Offline only'),
-                subtitle: Text(
-                  'No account, no server, and no network requests. Media is read-only.',
+                const SizedBox(height: 24),
+                const AppSectionLabel('About'),
+                const SizedBox(height: 8),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      const ListTile(
+                        leading: Icon(Icons.lock_outline),
+                        title: Text('Offline only'),
+                        subtitle: Text(
+                          'No account, no server, and no network requests. Media is read-only.',
+                        ),
+                      ),
+                      const Divider(height: 1, indent: 56),
+                      ListTile(
+                        leading: const Icon(Icons.info_outline),
+                        title: const Text(AppInfo.name),
+                        subtitle: Text(
+                          'Version ${AppInfo.versionLabel}  ·  Reels MVP',
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const ListTile(
-                leading: Icon(Icons.info_outline),
-                title: Text(AppInfo.name),
-                subtitle: Text('Version ${AppInfo.versionLabel}  ·  Reels MVP'),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -248,7 +335,6 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: AppColors.chrome,
           title: const Text('Change source?'),
           content: const Text(
             'Your favorites, hidden items, and watch history stay on this device. The feed will use the new source.',
@@ -272,23 +358,54 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.label);
+class _SettingsTopBar extends StatelessWidget {
+  const _SettingsTopBar({required this.onBack});
 
-  final String label;
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 22, 16, 6),
-      child: Text(
-        label.toUpperCase(),
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: AppColors.textSecondary,
-          letterSpacing: 1.4,
-          fontWeight: FontWeight.w600,
+    return Row(
+      children: [
+        CircleIconButton(
+          icon: Icons.arrow_back,
+          semanticLabel: 'Back',
+          onTap: onBack,
         ),
+        const Expanded(child: Center(child: LocalReelsWordmark())),
+        const SizedBox(width: 44),
+      ],
+    );
+  }
+}
+
+class _OrderRow extends StatelessWidget {
+  const _OrderRow({
+    required this.icon,
+    required this.title,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(
+        icon,
+        color: selected ? AppColors.gold : AppColors.textSecondary,
       ),
+      title: Text(title),
+      trailing: Icon(
+        selected ? Icons.check_circle : Icons.circle_outlined,
+        color: selected ? AppColors.gold : AppColors.hairline,
+        size: 20,
+      ),
+      onTap: onTap,
     );
   }
 }

@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/format.dart';
 import '../../../services/stats/dashboard_stats.dart';
-import '../dashboard_controller.dart';
 import '../../../theme/app_theme.dart';
+import '../../../widgets/local_reels_ui.dart';
+import '../dashboard_controller.dart';
 
 class ActivityChart extends StatelessWidget {
   const ActivityChart({super.key, required this.data, required this.grouping});
@@ -31,24 +32,18 @@ class ActivityChart extends StatelessWidget {
     return Semantics(
       label:
           '${grouping.label} activity. ${formatWatchDuration(totalMs)} watched across $totalViews views.',
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
-        decoration: BoxDecoration(
-          color: AppColors.chrome,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.chromeStrong),
-        ),
+      child: AppCard(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
                   child: Text(
                     formatWatchDuration(totalMs),
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: theme.textTheme.headlineSmall,
                   ),
                 ),
                 Text(
@@ -59,38 +54,15 @@ class ActivityChart extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             SizedBox(
-              height: 136,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (final row in data)
-                    Expanded(
-                      child: Tooltip(
-                        message: grouping == DashboardGrouping.weekly
-                            ? 'Week of ${_shortDate(row.day)}: ${formatWatchDuration(row.watchedMs)}, ${row.views} views'
-                            : '${_shortDate(row.day)}: ${formatWatchDuration(row.watchedMs)}, ${row.views} views',
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 1),
-                          child: Container(
-                            height: maxMs == 0
-                                ? 2
-                                : 2 + (126 * row.watchedMs / maxMs),
-                            decoration: BoxDecoration(
-                              gradient: row.watchedMs == 0
-                                  ? null
-                                  : accentGradient,
-                              color: row.watchedMs == 0
-                                  ? AppColors.chromeStrong
-                                  : null,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+              height: 150,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: _ActivityPainter(
+                  values: [for (final row in data) row.watchedMs.toDouble()],
+                  maxValue: maxMs.toDouble(),
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -100,6 +72,7 @@ class ActivityChart extends StatelessWidget {
                   _shortDate(start),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: AppColors.textSecondary,
+                    letterSpacing: 0.2,
                   ),
                 ),
                 const Spacer(),
@@ -107,6 +80,7 @@ class ActivityChart extends StatelessWidget {
                   _shortDate(end),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: AppColors.textSecondary,
+                    letterSpacing: 0.2,
                   ),
                 ),
               ],
@@ -115,6 +89,60 @@ class ActivityChart extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _ActivityPainter extends CustomPainter {
+  _ActivityPainter({required this.values, required this.maxValue});
+
+  final List<double> values;
+  final double maxValue;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty || size.width <= 0 || size.height <= 0) {
+      return;
+    }
+    final baseline = size.height - 2;
+    final top = 6.0;
+    final usable = baseline - top;
+    final hairline = Paint()
+      ..color = AppColors.hairline
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    final amber = Paint()
+      ..color = AppColors.gold
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
+    final count = values.length;
+    final step = count > 1 ? size.width / (count - 1) : size.width;
+    final points = <Offset>[];
+    for (var i = 0; i < count; i++) {
+      final x = count > 1 ? i * step : size.width / 2;
+      final factor = maxValue <= 0
+          ? 0.0
+          : (values[i] / maxValue).clamp(0.0, 1.0);
+      final y = baseline - usable * factor;
+      points.add(Offset(x, y));
+      canvas.drawLine(Offset(x, baseline), Offset(x, y), hairline);
+    }
+
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (var i = 1; i < points.length; i++) {
+      path.lineTo(points[i].dx, points[i].dy);
+    }
+    canvas.drawPath(path, amber);
+
+    final last = points.last;
+    canvas.drawCircle(last, 3, Paint()..color = AppColors.gold);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ActivityPainter oldDelegate) {
+    return oldDelegate.values != values || oldDelegate.maxValue != maxValue;
   }
 }
 

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/folder_paths.dart';
 import '../../../theme/app_theme.dart';
+import '../../../widgets/local_reels_ui.dart';
 import '../../feed/feed_controller.dart';
 
 /// Bottom sheet for the persisted folder and favorites feed filters.
@@ -19,7 +20,10 @@ class FilterSheet extends StatelessWidget {
       backgroundColor: AppColors.chrome,
       barrierColor: AppColors.scrim,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.sheet),
+        ),
+        side: BorderSide(color: AppColors.hairline),
       ),
       builder: (_) => FilterSheet(controller: controller),
     );
@@ -46,12 +50,12 @@ class FilterSheet extends StatelessWidget {
                   width: 38,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.chromeStrong,
+                    color: AppColors.hairline,
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 10, 4),
                   child: Row(
                     children: [
                       Expanded(
@@ -60,9 +64,7 @@ class FilterSheet extends StatelessWidget {
                           children: [
                             Text(
                               'Feed filters',
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: theme.textTheme.titleLarge,
                             ),
                             const SizedBox(height: 4),
                             Text(
@@ -85,12 +87,13 @@ class FilterSheet extends StatelessWidget {
                   ),
                 ),
                 SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                   secondary: Icon(
                     controller.filter.favoritesOnly
                         ? Icons.favorite_rounded
                         : Icons.favorite_border_rounded,
                     color: controller.filter.favoritesOnly
-                        ? AppColors.pink
+                        ? AppColors.rose
                         : AppColors.textSecondary,
                   ),
                   title: const Text('Favorites only'),
@@ -103,25 +106,16 @@ class FilterSheet extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-                  child: Row(
-                    children: [
-                      Text(
-                        'FOLDERS',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: AppColors.textSecondary,
-                          letterSpacing: 1.4,
-                          fontWeight: FontWeight.w700,
-                        ),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+                  child: AppSectionLabel(
+                    'Folders',
+                    trailing: Text(
+                      '${controller.eligibleCount} eligible',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: AppColors.textSecondary,
+                        letterSpacing: 0.2,
                       ),
-                      const Spacer(),
-                      Text(
-                        '${controller.eligibleCount} eligible',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
                 Flexible(
@@ -147,6 +141,9 @@ class FilterSheet extends StatelessWidget {
                                 ? 'Root folder'
                                 : option.name;
                             return CheckboxListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
                               value: selected,
                               onChanged: (_) => unawaited(
                                 controller.toggleFolder(option.name),
@@ -156,7 +153,7 @@ class FilterSheet extends StatelessWidget {
                                     ? Icons.folder_rounded
                                     : Icons.folder_outlined,
                                 color: selected
-                                    ? AppColors.purple
+                                    ? AppColors.gold
                                     : AppColors.textSecondary,
                               ),
                               title: Text(label),
@@ -173,7 +170,7 @@ class FilterSheet extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                   child: Row(
                     children: [
                       TextButton(

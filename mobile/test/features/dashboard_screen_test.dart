@@ -114,11 +114,24 @@ void main() {
     await pumpDashboard(tester);
 
     expect(find.text('1m 0s'), findsWidgets);
-    expect(find.text('a.mp4'), findsOneWidget);
-    expect(find.text('DCIM'), findsOneWidget);
     expect(find.text('Activity'), findsOneWidget);
-    expect(find.text('Most watched'), findsOneWidget);
     expect(find.text('No watch history yet'), findsNothing);
+
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('a.mp4'),
+      200,
+      scrollable: scrollable,
+    );
+    expect(find.text('Most watched'), findsOneWidget);
+    expect(find.text('a.mp4'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('DCIM'),
+      200,
+      scrollable: scrollable,
+    );
+    expect(find.text('DCIM'), findsOneWidget);
   });
 
   testWidgets('range and grouping controls update the dashboard', (

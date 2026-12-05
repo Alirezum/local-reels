@@ -285,7 +285,7 @@ class _ReelPageState extends State<ReelPage> {
         behavior: HitTestBehavior.opaque,
         onTap: item.isVideo ? _togglePlayback : null,
         child: ColoredBox(
-          color: Colors.black,
+          color: AppColors.canvas,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -357,7 +357,7 @@ class _ReelPageState extends State<ReelPage> {
 
   Widget _buildFailure() {
     return ColoredBox(
-      color: Colors.black,
+      color: AppColors.canvas,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -391,7 +391,7 @@ class _ReelPageState extends State<ReelPage> {
         child: const Icon(
           Icons.play_arrow_rounded,
           size: 40,
-          color: Colors.white,
+          color: AppColors.textPrimary,
         ),
       ),
     );

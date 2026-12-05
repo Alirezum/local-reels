@@ -12,6 +12,7 @@ import '../../services/discovery/selection.dart';
 import '../../services/playback/playback_progress.dart';
 import '../../services/watch/watch_tracker.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/local_reels_ui.dart';
 import '../batch/batch_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../settings/hidden_screen.dart';
@@ -320,7 +321,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
 
     final item = controller.current;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.canvas,
       body: Stack(
         children: [
           PageView.builder(
@@ -449,14 +450,14 @@ class _FeedLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.canvas,
       body: Center(
         child: SizedBox(
-          width: 28,
-          height: 28,
+          width: 24,
+          height: 24,
           child: CircularProgressIndicator(
-            strokeWidth: 2.4,
-            color: AppColors.textSecondary,
+            strokeWidth: 2,
+            color: AppColors.gold,
           ),
         ),
       ),
@@ -481,62 +482,26 @@ class _FeedMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: AppColors.chrome,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.chromeStrong),
-                  ),
-                  child: Icon(icon, size: 30, color: AppColors.textSecondary),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  body,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                    height: 1.45,
-                  ),
-                ),
-                if (showProgress) ...[
-                  const SizedBox(height: 22),
-                  const SizedBox(
-                    width: 180,
-                    child: LinearProgressIndicator(
-                      minHeight: 3,
-                      color: AppColors.pink,
-                      backgroundColor: AppColors.chromeStrong,
-                    ),
-                  ),
-                ],
-                if (actions.isNotEmpty) ...[
-                  const SizedBox(height: 26),
-                  ...actions,
-                ],
-              ],
+      body: Stack(
+        children: [
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: AmbientBeam(height: 320),
+          ),
+          SafeArea(
+            child: StatusPanel(
+              icon: icon,
+              title: title,
+              body: body,
+              actions: actions,
+              showProgress: showProgress,
             ),
           ),
-        ),
+        ],
       ),
     );
   }

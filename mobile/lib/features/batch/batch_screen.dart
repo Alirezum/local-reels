@@ -15,6 +15,7 @@ import '../../data/watch/watch_repository.dart';
 import '../../services/playback/playback_progress.dart';
 import '../../services/watch/watch_tracker.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/local_reels_ui.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../feed/widgets/playback_scrubber.dart';
 import '../feed/widgets/reel_page.dart';
@@ -264,7 +265,7 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
       );
     }
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.canvas,
       body: Stack(
         children: [
           PageView.builder(
@@ -302,20 +303,19 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
           _BatchTopBar(
             controller: controller,
             onBack: () => Navigator.of(context).pop(),
-            onNewSet: controller.openSetup,
+            onDashboard: () => unawaited(_openDashboard()),
+            onToggleMute: () => unawaited(controller.toggleMute()),
           ),
           if (!_atPassGate)
             Positioned(
-              right: 14,
+              right: 12,
               bottom: 26,
               child: SafeArea(
                 top: false,
                 child: _BatchActionRail(
                   item: item,
-                  muted: controller.muted,
                   busy: controller.busy,
-                  onDashboard: () => unawaited(_openDashboard()),
-                  onToggleMute: () => unawaited(controller.toggleMute()),
+                  onAddRandom: () => unawaited(controller.addRandom()),
                   onToggleFavorite: () =>
                       unawaited(controller.toggleFavorite()),
                   onHide: () => unawaited(controller.hideActive()),
@@ -325,12 +325,36 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
             ),
           if (!_atPassGate)
             Positioned(
-              left: 20,
-              right: 92,
+              left: 16,
+              right: 88,
               bottom: 28,
               child: SafeArea(
                 top: false,
-                child: _BatchCaption(item: item, progress: _progress),
+                child: _BatchCaption(
+                  item: item,
+                  positionLabel: controller.positionLabel,
+                  progress: _progress,
+                  onNewSet: controller.openSetup,
+                  onNext: () {
+                    final reduceMotion = MediaQuery.of(context)
+                        .disableAnimations;
+                    if (reduceMotion) {
+                      unawaited(
+                        _pageController.nextPage(
+                          duration: Duration.zero,
+                          curve: Curves.linear,
+                        ),
+                      );
+                      return;
+                    }
+                    unawaited(
+                      _pageController.nextPage(
+                        duration: const Duration(milliseconds: 280),
+                        curve: Curves.easeOutCubic,
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
         ],
@@ -353,15 +377,35 @@ class _BatchShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        leading: IconButton(
-          tooltip: 'Back',
-          onPressed: onBack,
-          icon: const Icon(Icons.arrow_back),
+      backgroundColor: AppColors.canvas,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: Row(
+                children: [
+                  CircleIconButton(
+                    icon: Icons.arrow_back,
+                    semanticLabel: 'Back',
+                    onTap: onBack,
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 44),
+                ],
+              ),
+            ),
+            Expanded(child: child),
+          ],
         ),
       ),
-      body: child,
     );
   }
 }
@@ -412,30 +456,48 @@ class _BatchSetupScreenState extends State<_BatchSetupScreen> {
     unawaited(widget.controller.createNew(parsed, _folder));
   }
 
+  void _adjust(int delta) {
+    final current =
+        int.tryParse(_sizeController.text.trim()) ??
+        widget.controller.defaultSize;
+    final next = (current + delta).clamp(1, 500);
+    _sizeController.text = '$next';
+    _sizeController.selection = TextSelection.collapsed(
+      offset: _sizeController.text.length,
+    );
+    setState(() => _localError = null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
     final options = controller.folderOptions;
     final error = _localError ?? controller.actionError;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Daily batch'),
-        leading: IconButton(
-          tooltip: controller.canCancelSetup ? 'Cancel setup' : 'Back',
-          onPressed: widget.onClose,
-          icon: Icon(
-            controller.canCancelSetup ? Icons.close : Icons.arrow_back,
-          ),
-        ),
-      ),
+      backgroundColor: AppColors.canvas,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: [
+            Row(
+              children: [
+                CircleIconButton(
+                  icon: controller.canCancelSetup
+                      ? Icons.close
+                      : Icons.arrow_back,
+                  semanticLabel: controller.canCancelSetup
+                      ? 'Cancel setup'
+                      : 'Back',
+                  onTap: widget.onClose,
+                ),
+                const Expanded(child: Center(child: LocalReelsWordmark())),
+                const SizedBox(width: 44),
+              ],
+            ),
+            const SizedBox(height: 24),
             Text(
               'New batch for ${controller.today}',
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.displaySmall,
             ),
             const SizedBox(height: 8),
             Text(
@@ -444,69 +506,132 @@ class _BatchSetupScreenState extends State<_BatchSetupScreen> {
                   ?.copyWith(color: AppColors.textSecondary, height: 1.45),
             ),
             const SizedBox(height: 24),
-            TextField(
-              key: const Key('batch-size-field'),
-              controller: _sizeController,
-              enabled: !controller.busy,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(
-                labelText: 'Items',
-                helperText: '1 to 500',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 18),
-            DropdownButtonFormField<String>(
-              key: const Key('batch-folder-field'),
-              initialValue: _folder ?? '',
-              decoration: const InputDecoration(
-                labelText: 'From',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                const DropdownMenuItem(value: '', child: Text('Whole library')),
-                for (final option in options)
-                  DropdownMenuItem(
-                    value: option.name,
-                    child: Text(
-                      option.name == '(root)'
-                          ? 'Root folder (${option.count})'
-                          : '${option.name} (${option.count})',
-                    ),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Batch size',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '1 to 500 takes',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      CircleIconButton(
+                        icon: Icons.remove,
+                        semanticLabel: 'Fewer takes',
+                        onTap: controller.busy ? null : () => _adjust(-1),
+                        size: 40,
+                        iconSize: 18,
+                      ),
+                      SizedBox(
+                        width: 64,
+                        child: TextField(
+                          key: const Key('batch-size-field'),
+                          controller: _sizeController,
+                          enabled: !controller.busy,
+                          textAlign: TextAlign.center,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            filled: false,
+                            contentPadding: EdgeInsets.symmetric(vertical: 8),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                          ),
+                        ),
+                      ),
+                      CircleIconButton(
+                        icon: Icons.add,
+                        semanticLabel: 'More takes',
+                        onTap: controller.busy ? null : () => _adjust(1),
+                        size: 40,
+                        iconSize: 18,
+                      ),
+                    ],
                   ),
-              ],
-              onChanged: controller.busy
-                  ? null
-                  : (value) {
-                      setState(() {
-                        _folder = value == null || value.isEmpty ? null : value;
-                      });
-                    },
-            ),
-            if (error != null) ...[
-              const SizedBox(height: 16),
-              Text(
-                error,
-                key: const Key('batch-error'),
-                style: const TextStyle(color: AppColors.danger),
+                  const Divider(height: 36),
+                  Text('Scope', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    key: const Key('batch-folder-field'),
+                    initialValue: _folder ?? '',
+                    decoration: const InputDecoration(labelText: 'From'),
+                    items: [
+                      const DropdownMenuItem(
+                        value: '',
+                        child: Text('Whole library'),
+                      ),
+                      for (final option in options)
+                        DropdownMenuItem(
+                          value: option.name,
+                          child: Text(
+                            option.name == '(root)'
+                                ? 'Root folder (${option.count})'
+                                : '${option.name} (${option.count})',
+                          ),
+                        ),
+                    ],
+                    onChanged: controller.busy
+                        ? null
+                        : (value) {
+                            setState(() {
+                              _folder = value == null || value.isEmpty
+                                  ? null
+                                  : value;
+                            });
+                          },
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      error,
+                      key: const Key('batch-error'),
+                      style: const TextStyle(color: AppColors.rose),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    key: const Key('batch-start'),
+                    onPressed: controller.busy ? null : _start,
+                    icon: controller.busy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.canvas,
+                            ),
+                          )
+                        : const Icon(Icons.play_arrow_rounded),
+                    label: Text(controller.busy ? 'Picking…' : 'Start batch'),
+                  ),
+                ],
               ),
-            ],
-            const SizedBox(height: 26),
-            FilledButton.icon(
-              key: const Key('batch-start'),
-              onPressed: controller.busy ? null : _start,
-              icon: controller.busy
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.play_arrow_rounded),
-              label: Text(controller.busy ? 'Picking…' : 'Start batch'),
             ),
             if (controller.canCancelSetup) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: controller.busy ? null : widget.onClose,
                 child: const Text('Cancel'),
@@ -536,69 +661,81 @@ class _BatchChoiceScreen extends StatelessWidget {
         ? 'the root folder'
         : '“$folder”';
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Daily batch'),
-        leading: IconButton(
-          tooltip: 'Back to full feed',
-          onPressed: onClose,
-          icon: const Icon(Icons.arrow_back),
-        ),
-      ),
+      backgroundColor: AppColors.canvas,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          children: [
+            Row(
               children: [
-                Text(
-                  "Today's batch",
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                CircleIconButton(
+                  icon: Icons.arrow_back,
+                  semanticLabel: 'Back to full feed',
+                  onTap: onClose,
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  previous == null
-                      ? 'Start a new batch for today.'
-                      : 'Last time (${previous.date}): $count ${count == 1 ? 'item' : 'items'} from $scope.\nContinue with those or start a fresh random set?',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: AppColors.textSecondary, height: 1.5),
-                ),
-                if (controller.actionError != null) ...[
-                  const SizedBox(height: 14),
-                  Text(
-                    controller.actionError!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.danger),
-                  ),
-                ],
-                const SizedBox(height: 26),
-                FilledButton(
-                  key: const Key('batch-continue'),
-                  onPressed: controller.busy
-                      ? null
-                      : () => unawaited(controller.continueLast()),
-                  child: Text(
-                    controller.busy ? 'Loading…' : 'Continue last time',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  key: const Key('batch-new-set'),
-                  onPressed: controller.busy ? null : controller.openSetup,
-                  child: const Text('New set'),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: controller.busy ? null : onClose,
-                  child: const Text('Back to full feed'),
-                ),
+                const Expanded(child: Center(child: LocalReelsWordmark())),
+                const SizedBox(width: 44),
               ],
             ),
-          ),
+            const SizedBox(height: 24),
+            Text(
+              "Today's batch",
+              style: Theme.of(context).textTheme.displaySmall,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              previous == null
+                  ? 'Start a new batch for today.'
+                  : 'Last time (${previous.date}): $count ${count == 1 ? 'item' : 'items'} from $scope.\nContinue with those or start a fresh random set?',
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: AppColors.textSecondary, height: 1.5),
+            ),
+            const SizedBox(height: 24),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FilmstripIndicator(count: count, index: 0),
+                  const SizedBox(height: 14),
+                  Text(
+                    '$count ${count == 1 ? 'take' : 'takes'}  ·  $scope',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (controller.actionError != null) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      controller.actionError!,
+                      style: const TextStyle(color: AppColors.rose),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  FilledButton(
+                    key: const Key('batch-continue'),
+                    onPressed: controller.busy
+                        ? null
+                        : () => unawaited(controller.continueLast()),
+                    child: Text(
+                      controller.busy ? 'Loading…' : 'Continue last time',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    key: const Key('batch-new-set'),
+                    onPressed: controller.busy ? null : controller.openSetup,
+                    child: const Text('New set'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: controller.busy ? null : onClose,
+              child: const Text('Back to full feed'),
+            ),
+          ],
         ),
       ),
     );
@@ -623,87 +760,83 @@ class _BatchEmptyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Daily batch'),
-        leading: IconButton(
-          tooltip: 'Back to full feed',
-          onPressed: onClose,
-          icon: const Icon(Icons.arrow_back),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Watch dashboard',
-            onPressed: onDashboard,
-            icon: const Icon(Icons.insights_outlined),
+      backgroundColor: AppColors.canvas,
+      body: Stack(
+        children: [
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: AmbientBeam(height: 320),
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
+          SafeArea(
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: AppColors.chrome,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.chromeStrong),
-                  ),
-                  child: const Icon(
-                    Icons.playlist_remove_rounded,
-                    size: 30,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  "Today's batch is empty",
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Files may have been hidden, removed, or taken out of this batch. Start over or add one random item from the same scope.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: AppColors.textSecondary, height: 1.45),
-                ),
-                if (controller.actionError != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    controller.actionError!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.danger),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                FilledButton(
-                  key: const Key('batch-empty-new-set'),
-                  onPressed: controller.busy ? null : onNewSet,
-                  child: const Text('Start a new set'),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  key: const Key('batch-empty-add'),
-                  onPressed: controller.busy ? null : onAddRandom,
-                  child: Text(
-                    controller.busy ? 'Adding…' : 'Add a random item',
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  child: Row(
+                    children: [
+                      CircleIconButton(
+                        icon: Icons.arrow_back,
+                        semanticLabel: 'Back to full feed',
+                        onTap: onClose,
+                      ),
+                      const Expanded(
+                        child: Center(child: LocalReelsWordmark()),
+                      ),
+                      CircleIconButton(
+                        icon: Icons.insights_outlined,
+                        semanticLabel: 'Watch dashboard',
+                        onTap: onDashboard,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: controller.busy ? null : onClose,
-                  child: const Text('Back to full feed'),
+                Expanded(
+                  child: StatusPanel(
+                    icon: Icons.movie_filter_outlined,
+                    title: "Today's batch is empty",
+                    body: 'Files may have been hidden, removed, or taken out of this batch. Start over or add one random item from the same scope.',
+                    actions: [
+                      if (controller.actionError != null) ...[
+                        Text(
+                          controller.actionError!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.rose),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      SizedBox(
+                        width: 280,
+                        child: FilledButton(
+                          key: const Key('batch-empty-new-set'),
+                          onPressed: controller.busy ? null : onNewSet,
+                          child: const Text('Start a new set'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: 280,
+                        child: OutlinedButton(
+                          key: const Key('batch-empty-add'),
+                          onPressed: controller.busy ? null : onAddRandom,
+                          child: Text(
+                            controller.busy ? 'Adding…' : 'Add a random item',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: controller.busy ? null : onClose,
+                        child: const Text('Back to full feed'),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -716,12 +849,9 @@ class _BatchLoading extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Center(
       child: SizedBox(
-        width: 26,
-        height: 26,
-        child: CircularProgressIndicator(
-          strokeWidth: 2.4,
-          color: AppColors.textSecondary,
-        ),
+        width: 24,
+        height: 24,
+        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.gold),
       ),
     );
   }
@@ -735,31 +865,14 @@ class _BatchError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, size: 36, color: AppColors.danger),
-            const SizedBox(height: 14),
-            Text(
-              'The batch could not be loaded',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 18),
-            FilledButton(onPressed: onRetry, child: const Text('Try again')),
-          ],
-        ),
-      ),
+    return StatusPanel(
+      icon: Icons.error_outline,
+      iconColor: AppColors.rose,
+      title: 'The batch could not be loaded',
+      body: message,
+      actions: [
+        FilledButton(onPressed: onRetry, child: const Text('Try again')),
+      ],
     );
   }
 }
@@ -768,12 +881,14 @@ class _BatchTopBar extends StatelessWidget {
   const _BatchTopBar({
     required this.controller,
     required this.onBack,
-    required this.onNewSet,
+    required this.onDashboard,
+    required this.onToggleMute,
   });
 
   final BatchController controller;
   final VoidCallback onBack;
-  final VoidCallback onNewSet;
+  final VoidCallback onDashboard;
+  final VoidCallback onToggleMute;
 
   @override
   Widget build(BuildContext context) {
@@ -784,76 +899,71 @@ class _BatchTopBar extends StatelessWidget {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Column(
             children: [
               Row(
                 children: [
-                  _BatchCircleButton(
+                  CircleIconButton(
                     icon: Icons.arrow_back,
                     semanticLabel: 'Back to full feed',
                     onTap: onBack,
                   ),
+                  const SizedBox(width: 12),
+                  const Expanded(child: LocalReelsWordmark()),
+                  CircleIconButton(
+                    icon: controller.muted
+                        ? Icons.volume_off_rounded
+                        : Icons.volume_up_rounded,
+                    semanticLabel: controller.muted
+                        ? 'Unmute videos'
+                        : 'Mute videos',
+                    onTap: onToggleMute,
+                    active: !controller.muted,
+                  ),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.chrome.withValues(alpha: 0.88),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: AppColors.chromeStrong),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.playlist_play_rounded,
-                            size: 16,
-                            color: AppColors.pink,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '${controller.positionLabel}  ·  ${controller.scopeLabel}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                            ),
-                          ),
-                        ],
-                      ),
+                  CircleIconButton(
+                    icon: Icons.insights_outlined,
+                    semanticLabel: 'Watch dashboard',
+                    onTap: onDashboard,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  FilmstripIndicator(
+                    count: controller.items.length,
+                    index: controller.index,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    controller.positionLabel,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppColors.textPrimary,
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  _BatchCircleButton(
-                    key: const Key('batch-add-random'),
-                    icon: Icons.add,
-                    semanticLabel: 'Add a random item',
-                    onTap: controller.busy
-                        ? null
-                        : () => unawaited(controller.addRandom()),
-                  ),
-                  const SizedBox(width: 8),
-                  _BatchCircleButton(
-                    key: const Key('batch-feed-new-set'),
-                    icon: Icons.restart_alt_rounded,
-                    semanticLabel: 'Start a new set',
-                    onTap: onNewSet,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      controller.scopeLabel.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.9,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
                   ),
                 ],
               ),
               if (controller.actionError != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: 10),
                   child: GestureDetector(
                     onTap: controller.clearActionError,
                     child: Container(
@@ -863,17 +973,15 @@ class _BatchTopBar extends StatelessWidget {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.danger.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.danger.withValues(alpha: 0.5),
-                        ),
+                        color: AppColors.roseSoft,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.roseLine),
                       ),
                       child: Text(
                         controller.actionError!,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          color: AppColors.danger,
+                          color: AppColors.rose,
                           fontSize: 12,
                         ),
                       ),
@@ -891,20 +999,16 @@ class _BatchTopBar extends StatelessWidget {
 class _BatchActionRail extends StatelessWidget {
   const _BatchActionRail({
     required this.item,
-    required this.muted,
     required this.busy,
-    required this.onDashboard,
-    required this.onToggleMute,
+    required this.onAddRandom,
     required this.onToggleFavorite,
     required this.onHide,
     required this.onRemove,
   });
 
   final MediaItem item;
-  final bool muted;
   final bool busy;
-  final VoidCallback onDashboard;
-  final VoidCallback onToggleMute;
+  final VoidCallback onAddRandom;
   final VoidCallback onToggleFavorite;
   final VoidCallback onHide;
   final VoidCallback onRemove;
@@ -914,42 +1018,42 @@ class _BatchActionRail extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _BatchCircleButton(
-          icon: Icons.insights_outlined,
-          semanticLabel: 'Watch dashboard',
-          onTap: onDashboard,
-        ),
-        const SizedBox(height: 12),
-        _BatchCircleButton(
-          icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-          semanticLabel: muted ? 'Unmute videos' : 'Mute videos',
-          onTap: onToggleMute,
-        ),
-        const SizedBox(height: 12),
-        _BatchCircleButton(
-          key: const Key('batch-favorite'),
+        CircleAction(
+          buttonKey: const Key('batch-favorite'),
           icon: item.favorite
               ? Icons.favorite_rounded
               : Icons.favorite_border_rounded,
-          iconColor: item.favorite ? AppColors.pink : Colors.white,
+          label: 'Keep',
           semanticLabel: item.favorite
               ? 'Remove from favorites'
               : 'Add to favorites',
           onTap: onToggleFavorite,
+          active: item.favorite,
         ),
-        const SizedBox(height: 12),
-        _BatchCircleButton(
-          key: const Key('batch-hide'),
+        const SizedBox(height: 14),
+        CircleAction(
+          buttonKey: const Key('batch-hide'),
           icon: Icons.visibility_off_outlined,
+          label: 'Cut',
           semanticLabel: 'Hide this item',
           onTap: onHide,
         ),
-        const SizedBox(height: 12),
-        _BatchCircleButton(
-          key: const Key('batch-remove'),
+        const SizedBox(height: 14),
+        CircleAction(
+          buttonKey: const Key('batch-add-random'),
+          icon: Icons.shuffle_rounded,
+          label: 'Add 1',
+          semanticLabel: 'Add a random item',
+          onTap: busy ? null : onAddRandom,
+        ),
+        const SizedBox(height: 14),
+        CircleAction(
+          buttonKey: const Key('batch-remove'),
           icon: Icons.remove_circle_outline,
+          label: 'Remove',
           semanticLabel: "Remove from today's batch",
           onTap: busy ? null : onRemove,
+          destructive: true,
         ),
       ],
     );
@@ -957,15 +1061,24 @@ class _BatchActionRail extends StatelessWidget {
 }
 
 class _BatchCaption extends StatelessWidget {
-  const _BatchCaption({required this.item, required this.progress});
+  const _BatchCaption({
+    required this.item,
+    required this.positionLabel,
+    required this.progress,
+    required this.onNewSet,
+    required this.onNext,
+  });
 
   final MediaItem item;
+  final String positionLabel;
   final ValueListenable<PlaybackProgress?> progress;
+  final VoidCallback onNewSet;
+  final VoidCallback onNext;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final parts = <String>[item.mediaType.label];
+    final parts = <String>[item.mediaType.label.toUpperCase()];
     if (item.isVideo && item.durationMs > 0) {
       final minutes = item.duration.inMinutes;
       final seconds = item.duration.inSeconds
@@ -974,71 +1087,82 @@ class _BatchCaption extends StatelessWidget {
           .padLeft(2, '0');
       parts.add('$minutes:$seconds');
     }
-    if (item.albumPath.isNotEmpty) {
-      parts.add(item.albumPath);
-    }
+    parts.add('TAKE $positionLabel');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          item.displayName,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-            height: 1.15,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
           parts.join('  ·  '),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.9,
             color: AppColors.textSecondary,
-            fontFeatures: const [FontFeature.tabularFigures()],
+            fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
+        Text(
+          item.displayName,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.displaySmall?.copyWith(
+            fontSize: 30,
+            height: 1.08,
+          ),
+        ),
+        if (item.albumPath.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Album: ${item.albumPath}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
         PlaybackScrubber(progress: progress),
-      ],
-    );
-  }
-}
-
-class _BatchCircleButton extends StatelessWidget {
-  const _BatchCircleButton({
-    super.key,
-    required this.icon,
-    required this.semanticLabel,
-    required this.onTap,
-    this.iconColor = Colors.white,
-  });
-
-  final IconData icon;
-  final String semanticLabel;
-  final VoidCallback? onTap;
-  final Color iconColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: semanticLabel,
-      child: Material(
-        color: AppColors.chrome.withValues(alpha: 0.86),
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(icon, size: 22, color: iconColor),
-          ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                key: const Key('batch-feed-new-set'),
+                onPressed: onNewSet,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  textStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                child: const Text('New set'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: onNext,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  textStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                child: const Text('Next take'),
+              ),
+            ),
+          ],
         ),
-      ),
+      ],
     );
   }
 }

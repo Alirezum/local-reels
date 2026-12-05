@@ -1,7 +1,7 @@
 name: local_reels
 description: Offline reels from your device media library.
 publish_to: 'none'
-version: 0.4.0+4
+version: 0.5.0+5
 
 environment:
   sdk: ^3.14.0
