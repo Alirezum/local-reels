@@ -71,8 +71,8 @@ flutter test test/features/feed_screen_test.dart
 ```bash
 cd mobile
 flutter build apk --release
-cp build/app/outputs/flutter-apk/app-release.apk ../dist/local-reels-0.4.0.apk
-sha256sum ../dist/local-reels-0.4.0.apk
+cp build/app/outputs/flutter-apk/app-release.apk ../dist/local-reels-0.5.0.apk
+sha256sum ../dist/local-reels-0.5.0.apk
 ```
 
 Verify offline:

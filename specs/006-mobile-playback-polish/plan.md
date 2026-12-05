@@ -89,7 +89,7 @@ specs/006-mobile-playback-polish/
 
 ```text
 mobile/lib/
-├── core/app_info.dart                          # version 0.4.0 (4)
+├── core/app_info.dart                          # version 0.5.0 (5)
 ├── features/feed/
 │   ├── feed_screen.dart                        # sentinel + progress notifier
 │   ├── feed_controller.dart                    # unchanged round rules

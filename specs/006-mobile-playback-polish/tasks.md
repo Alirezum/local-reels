@@ -117,16 +117,16 @@ null; semantics label present.
 
 ### Design and implementation
 
-- [ ] T023 Approve the Sleek device code and persist the API key outside the repository
-- [ ] T024 Create one Sleek project and send the app-wide redesign brief
-- [ ] T025 Fetch the generated component HTML/screenshots into `/tmp/opencode/sleek/`
-- [ ] T026 Translate the Sleek visual system into tokens in `mobile/lib/theme/app_theme.dart`
-- [ ] T027 Restyle feed chrome and playback controls in `mobile/lib/features/feed/widgets/feed_overlay.dart`, `playback_scrubber.dart`, and `round_advance_page.dart`
-- [ ] T028 Restyle batch screens in `mobile/lib/features/batch/batch_screen.dart`
-- [ ] T029 Restyle settings/hidden in `mobile/lib/features/settings/*.dart`
-- [ ] T030 Restyle dashboard in `mobile/lib/features/dashboard/*.dart`
-- [ ] T031 Restyle onboarding/permission/indexing in `mobile/lib/features/onboarding/*.dart` and `mobile/lib/app.dart`
-- [ ] T032 [P] [US4] Add/update widget tests for redesigned feed/batch/empty states in `mobile/test/features/`
+- [x] T023 Approve the Sleek device code and persist the API key outside the repository
+- [x] T024 Create one Sleek project and send the app-wide redesign brief
+- [x] T025 Fetch the generated component HTML/screenshots into `/tmp/opencode/sleek/`
+- [x] T026 Translate the Sleek visual system into tokens in `mobile/lib/theme/app_theme.dart`
+- [x] T027 Restyle feed chrome and playback controls in `mobile/lib/features/feed/widgets/feed_overlay.dart`, `playback_scrubber.dart`, and `round_advance_page.dart`
+- [x] T028 Restyle batch screens in `mobile/lib/features/batch/batch_screen.dart`
+- [x] T029 Restyle settings/hidden in `mobile/lib/features/settings/*.dart`
+- [x] T030 Restyle dashboard in `mobile/lib/features/dashboard/*.dart`
+- [x] T031 Restyle onboarding/permission/indexing in `mobile/lib/features/onboarding/*.dart` and `mobile/lib/app.dart`
+- [x] T032 [P] [US4] Add/update widget tests for redesigned feed/batch/empty states in `mobile/test/features/`
 
 **Checkpoint**: The redesign is applied and verified.
 
@@ -168,5 +168,23 @@ null; semantics label present.
 - `flutter test`: 155 tests passed.
 - APK: `dist/local-reels-0.4.0.apk`, version `0.4.0+4`, no `INTERNET` permission,
   SHA-256 `d4685a13e6fcfbc85f3e6ccc43a6e2ab63467188690d275be84f51148915599e`.
-- US4/redesign (T023-T032) remains blocked: Sleek device approval stayed pending, so no
-  visual changes were applied. Behavior and tests above are unaffected.
+- US4/redesign (T023-T032) was blocked at this checkpoint because Sleek device approval
+  was still pending. It was completed in the 0.5.0 pass below; the 0.4.0 behavior and
+  tests above are unaffected.
+
+## Redesign Completion (2026-12-05)
+
+- [x] T023-T025 Sleek device approved, one project created, and four screen designs
+  fetched (`Feed`, `Onboarding`, `Daily Batch`, `Watch Dashboard`).
+- [x] T026-T031 Warm cinema tokens, shared UI components, and every screen restyled
+  without changing keys, copy, actions, or data.
+- [x] T032 Widget tests updated for the taller dashboard layout; all assertions kept.
+- `dart format --output=none --set-exit-if-changed lib test`: clean.
+- `flutter analyze --no-pub`: no issues.
+- `flutter test --no-pub`: 155 tests passed.
+- APK: `dist/local-reels-0.5.0.apk`, version `0.5.0+5`, minSdk 29, target 36,
+  no `INTERNET` permission, SHA-256
+  `9da3fa0c36189e78e0d6b4e2c4a2937f7e20456d2bb65956dd2bec83b04243ab`.
+- Manual walkthrough at 360×640 and 420×900 remains unexecuted: no emulator or
+  physical device is available in this environment. Layout and behavior are covered
+  by the widget suite at 420×1200.

@@ -42,8 +42,9 @@ already on the device, with no server and no network access. It covers the Reels
 plus folder and favorites-only feed filters, recursive Android folder sources, an
 offline watch dashboard (summary, 7/30/90-day activity, top ten, folder breakdown),
 a stable daily batch with shuffled repeat passes, and playback time/progress in the
-feed. Build and install instructions are in [`mobile/README.md`](mobile/README.md).
-A debug-signed release APK is produced at `dist/local-reels-0.4.0.apk` (gitignored,
+feed. The app also uses a warm cinema-dark visual system with local-only fonts and
+assets. Build and install instructions are in [`mobile/README.md`](mobile/README.md).
+A debug-signed release APK is produced at `dist/local-reels-0.5.0.apk` (gitignored,
 not part of the source tree).
 
 ## Quickstart (local)

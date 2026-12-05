@@ -37,6 +37,11 @@ network request; the release Android manifest does not request `INTERNET`.
   chart has data tables and semantic labels.
 - Settings for source, filters, daily batch, dashboard, order, mute, hidden items,
   and rescan. The Watch section holds Daily batch and Watch dashboard.
+- A warm cinema-dark visual system shared across every screen: near-black ground,
+  graphite cards, hairline dividers, linen type, amber for active states and
+  progress, rose for favorites and destructive actions. Controls keep 44dp targets,
+  text scales with the system setting, and reduced-motion preferences are honored.
+  All assets and icons are local; no network-loaded fonts or images.
 
 The desktop web app, backend, and HTTP API are untouched.
 
@@ -80,10 +85,10 @@ batch and the watch dashboard.
 ```bash
 cd mobile
 flutter build apk --release
-cp build/app/outputs/flutter-apk/app-release.apk ../dist/local-reels-0.4.0.apk
+cp build/app/outputs/flutter-apk/app-release.apk ../dist/local-reels-0.5.0.apk
 ```
 
-The produced APK is `com.localreel.local_reels` version `0.4.0+4`, minSdk 29, target 36.
+The produced APK is `com.localreel.local_reels` version `0.5.0+5`, minSdk 29, target 36.
 The Flutter template signs release builds with the debug keystore so the APK can be
 sideloaded. For distribution, configure a real release keystore in
 `android/app/build.gradle.kts` and never commit the keystore or passwords.
@@ -91,9 +96,9 @@ sideloaded. For distribution, configure a real release keystore in
 Install:
 
 ```bash
-adb install -r ../dist/local-reels-0.4.0.apk
-sha256sum ../dist/local-reels-0.4.0.apk
-# d4685a13e6fcfbc85f3e6ccc43a6e2ab63467188690d275be84f51148915599e
+adb install -r ../dist/local-reels-0.5.0.apk
+sha256sum ../dist/local-reels-0.5.0.apk
+# 9da3fa0c36189e78e0d6b4e2c4a2937f7e20456d2bb65956dd2bec83b04243ab
 ```
 
 The first Android build may download Gradle, the Android Gradle Plugin, Kotlin, and
