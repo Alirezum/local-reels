@@ -115,6 +115,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final scope = _permission ?? PermissionScope.denied;
     final source = album.isAll
         ? MediaSource.library(permissionScope: scope)
+        : album.isFolder
+        ? MediaSource.folder(
+            platformId: album.id,
+            displayName: album.name,
+            permissionScope: scope,
+          )
         : MediaSource.album(
             platformId: album.id,
             displayName: album.name,
@@ -165,7 +171,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             const _Feature(
               icon: Icons.photo_library_outlined,
               title: 'Your choice of source',
-              body: 'Use the whole library or a single album.',
+              body: 'Use the whole library, a folder, or a single album.',
             ),
             const SizedBox(height: 28),
             if (_permission == PermissionScope.limited)
@@ -343,14 +349,20 @@ class _AlbumTile extends StatelessWidget {
           border: Border.all(color: AppColors.chromeStrong),
         ),
         child: Icon(
-          album.isAll ? Icons.photo_library_outlined : Icons.folder_outlined,
+          album.isAll
+              ? Icons.photo_library_outlined
+              : album.isFolder
+              ? Icons.folder_outlined
+              : Icons.photo_album_outlined,
           size: 20,
           color: AppColors.textSecondary,
         ),
       ),
       title: Text(album.name),
       subtitle: Text(
-        '${album.count} ${album.count == 1 ? 'item' : 'items'}',
+        album.isFolder
+            ? 'Folder + subfolders  ·  ${album.count} ${album.count == 1 ? 'item' : 'items'}'
+            : '${album.count} ${album.count == 1 ? 'item' : 'items'}',
         style: const TextStyle(color: AppColors.textSecondary),
       ),
       trailing: const Icon(Icons.chevron_right),

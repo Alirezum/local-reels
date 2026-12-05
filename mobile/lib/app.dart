@@ -132,6 +132,7 @@ class _LocalReelsAppState extends State<LocalReelsApp> {
     }
     final order = await settings.loadOrder();
     final muted = await settings.loadMuted();
+    final filter = await settings.loadFilter();
     final controller = FeedController(
       source: source,
       mediaRepository: mediaRepository,
@@ -139,9 +140,12 @@ class _LocalReelsAppState extends State<LocalReelsApp> {
       settings: settings,
       order: order,
       muted: muted,
+      filter: filter,
     );
     await controller.load();
-    if (!mounted || _source?.platformId != source.platformId) {
+    if (!mounted ||
+        _source?.platformId != source.platformId ||
+        _source?.kind != source.kind) {
       controller.dispose();
       return;
     }
@@ -228,7 +232,7 @@ class _LocalReelsAppState extends State<LocalReelsApp> {
       }
       final controller = _feedController;
       if (controller != null) {
-        await controller.load(preserveCurrent: true);
+        await controller.load(preserveCurrent: true, pruneFilters: true);
       }
     } catch (error) {
       if (!mounted || epoch != _sourceEpoch) {

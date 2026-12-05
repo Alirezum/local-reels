@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_info.dart';
+import '../../core/clock.dart';
 import '../../data/media/media_repository.dart';
 import '../../data/media/photo_manager_source.dart';
+import '../../data/watch/watch_repository.dart';
 import '../../services/discovery/selection.dart';
 import '../../theme/app_theme.dart';
+import '../dashboard/dashboard_screen.dart';
 import '../feed/feed_controller.dart';
+import '../feed/widgets/filter_sheet.dart';
 import 'hidden_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -15,14 +19,18 @@ class SettingsScreen extends StatelessWidget {
     super.key,
     required this.controller,
     required this.mediaRepository,
+    required this.watchRepository,
     required this.photoSource,
     this.onRescan,
+    this.clock = const SystemClock(),
   });
 
   final FeedController controller;
   final MediaRepository mediaRepository;
+  final WatchRepository watchRepository;
   final PhotoManagerSource photoSource;
   final Future<void> Function()? onRescan;
+  final Clock clock;
 
   @override
   Widget build(BuildContext context) {
@@ -39,10 +47,36 @@ class SettingsScreen extends StatelessWidget {
                 leading: const Icon(Icons.photo_library_outlined),
                 title: Text(controller.source.displayName),
                 subtitle: Text(
-                  '${controller.source.isLibrary ? 'Whole library' : 'Album'}  ·  ${controller.source.permissionLabel}',
+                  [
+                    controller.source.kindLabel,
+                    if (controller.source.isFolder) 'includes subfolders',
+                    controller.source.permissionLabel,
+                  ].join('  ·  '),
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => unawaited(_changeSource(context)),
+              ),
+              const Divider(height: 1),
+              const _SectionHeader('Filters'),
+              ListTile(
+                leading: Icon(
+                  controller.filterActive
+                      ? Icons.filter_alt
+                      : Icons.filter_alt_outlined,
+                ),
+                title: const Text('Feed filters'),
+                subtitle: Text(_filterSummary(controller)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => unawaited(FilterSheet.show(context, controller)),
+              ),
+              ListTile(
+                leading: const Icon(Icons.insights_outlined),
+                title: const Text('Watch dashboard'),
+                subtitle: const Text(
+                  'All-time totals, activity, top items, and folders.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => unawaited(_openDashboard(context)),
               ),
               const Divider(height: 1),
               const _SectionHeader('Playback'),
@@ -150,6 +184,29 @@ class SettingsScreen extends StatelessWidget {
     if (context.mounted) {
       unawaited(controller.load(preserveCurrent: true));
     }
+  }
+
+  Future<void> _openDashboard(BuildContext context) {
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DashboardScreen(
+          mediaRepository: mediaRepository,
+          watchRepository: watchRepository,
+          clock: clock,
+        ),
+      ),
+    );
+  }
+
+  String _filterSummary(FeedController controller) {
+    final folders = controller.filter.folders.length;
+    final parts = <String>[
+      folders == 0
+          ? 'All folders'
+          : '$folders ${folders == 1 ? 'folder' : 'folders'}',
+      if (controller.filter.favoritesOnly) 'favorites only',
+    ];
+    return parts.join('  ·  ');
   }
 
   Future<void> _changeSource(BuildContext context) async {

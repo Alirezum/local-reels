@@ -10,10 +10,12 @@ import '../../data/watch/watch_repository.dart';
 import '../../services/discovery/selection.dart';
 import '../../services/watch/watch_tracker.dart';
 import '../../theme/app_theme.dart';
+import '../dashboard/dashboard_screen.dart';
 import '../settings/hidden_screen.dart';
 import '../settings/settings_screen.dart';
 import 'feed_controller.dart';
 import 'widgets/feed_overlay.dart';
+import 'widgets/filter_sheet.dart';
 import 'widgets/reel_page.dart';
 
 class FeedScreen extends StatefulWidget {
@@ -160,14 +162,32 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
         builder: (_) => SettingsScreen(
           controller: widget.controller,
           mediaRepository: widget.mediaRepository,
+          watchRepository: widget.watchRepository,
           photoSource: widget.photoSource,
           onRescan: widget.onRescan,
+          clock: widget.clock,
         ),
       ),
     );
     if (changeSource == true && mounted) {
       widget.onChangeSource();
     }
+  }
+
+  Future<void> _openFilters() {
+    return FilterSheet.show(context, widget.controller);
+  }
+
+  Future<void> _openDashboard() {
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DashboardScreen(
+          mediaRepository: widget.mediaRepository,
+          watchRepository: widget.watchRepository,
+          clock: widget.clock,
+        ),
+      ),
+    );
   }
 
   Future<void> _openHidden() async {
@@ -257,6 +277,12 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                 ),
               ),
               onSettings: () => unawaited(_openSettings()),
+              onFilters: () => unawaited(_openFilters()),
+              onDashboard: () => unawaited(_openDashboard()),
+              filterActive: controller.filterActive,
+              activeFilterCount:
+                  controller.filter.folders.length +
+                  (controller.filter.favoritesOnly ? 1 : 0),
               indexing: widget.indexing,
               indexed: widget.indexed,
               total: widget.total,
@@ -268,6 +294,25 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
   }
 
   Widget _emptyState() {
+    final controller = widget.controller;
+    if (controller.filteredEmpty) {
+      return _FeedMessage(
+        icon: Icons.filter_alt_off_outlined,
+        title: 'No media matches these filters',
+        body: 'Every eligible item was filtered out. Clear the filters to return to the full feed, or choose different folders.',
+        actions: [
+          FilledButton(
+            onPressed: () => unawaited(controller.clearFilters()),
+            child: const Text('Clear filters'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            onPressed: () => unawaited(_openFilters()),
+            child: const Text('Change filters'),
+          ),
+        ],
+      );
+    }
     if (widget.indexing) {
       return _FeedMessage(
         icon: Icons.hourglass_empty,

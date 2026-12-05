@@ -15,6 +15,10 @@ class FeedOverlay extends StatelessWidget {
     required this.onHide,
     required this.onToggleOrder,
     required this.onSettings,
+    required this.onFilters,
+    required this.onDashboard,
+    this.filterActive = false,
+    this.activeFilterCount = 0,
     this.indexing = false,
     this.indexed = 0,
     this.total = 0,
@@ -29,6 +33,10 @@ class FeedOverlay extends StatelessWidget {
   final VoidCallback onHide;
   final VoidCallback onToggleOrder;
   final VoidCallback onSettings;
+  final VoidCallback onFilters;
+  final VoidCallback onDashboard;
+  final bool filterActive;
+  final int activeFilterCount;
   final bool indexing;
   final int indexed;
   final int total;
@@ -63,6 +71,12 @@ class FeedOverlay extends StatelessWidget {
                         semanticLabel: 'Switch order. Current: ${order.label}',
                       ),
                       const SizedBox(width: 8),
+                      _FilterButton(
+                        active: filterActive,
+                        count: activeFilterCount,
+                        onTap: onFilters,
+                      ),
+                      const SizedBox(width: 8),
                       _CircleButton(
                         icon: Icons.settings_outlined,
                         semanticLabel: 'Settings',
@@ -92,6 +106,12 @@ class FeedOverlay extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                _CircleButton(
+                  icon: Icons.insights_outlined,
+                  semanticLabel: 'Watch dashboard',
+                  onTap: onDashboard,
+                ),
+                const SizedBox(height: 12),
                 _CircleButton(
                   icon: muted
                       ? Icons.volume_off_rounded
@@ -307,6 +327,57 @@ class _PillButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({
+    required this.active,
+    required this.count,
+    required this.onTap,
+  });
+
+  final bool active;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = active ? 'Filters active: $count' : 'Filters';
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        _CircleButton(
+          icon: active ? Icons.filter_alt : Icons.filter_alt_outlined,
+          semanticLabel: label,
+          iconColor: active ? AppColors.gold : Colors.white,
+          onTap: onTap,
+        ),
+        if (active)
+          Positioned(
+            top: -2,
+            right: -2,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              decoration: BoxDecoration(
+                gradient: accentGradient,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: Colors.black54),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                '$count',
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

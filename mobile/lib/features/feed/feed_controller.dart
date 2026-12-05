@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/folder_paths.dart';
+import '../../data/media/feed_filter.dart';
 import '../../data/media/media_item.dart';
 import '../../data/media/media_repository.dart';
 import '../../data/media/media_source.dart';
@@ -19,9 +21,11 @@ class FeedController extends ChangeNotifier {
     required this.settings,
     required FeedOrder order,
     required bool muted,
+    FeedFilter filter = FeedFilter.none,
     Random? random,
   }) : _order = order,
        _muted = muted,
+       _filter = filter,
        _random = random ?? Random.secure();
 
   final MediaSource source;
@@ -34,6 +38,10 @@ class FeedController extends ChangeNotifier {
   int _index = 0;
   FeedOrder _order;
   bool _muted;
+  FeedFilter _filter;
+  List<MediaItem> _eligible = const [];
+  Map<String, int> _folderCounts = const {};
+  bool _filteredEmpty = false;
   bool _loading = true;
   String? _error;
   int _roundId = 0;
@@ -48,26 +56,71 @@ class FeedController extends ChangeNotifier {
       : _items[_index];
   FeedOrder get order => _order;
   bool get muted => _muted;
+  FeedFilter get filter => _filter;
+  bool get filterActive => _filter.isActive;
+  bool get filteredEmpty => _filteredEmpty;
   bool get loading => _loading;
   String? get error => _error;
   int get roundId => _roundId;
   bool get isEmpty => _items.isEmpty;
+  int get eligibleCount => _eligible.length;
 
-  Future<void> load({bool preserveCurrent = false}) async {
+  /// Eligible folders, sorted by name with the root folder last.
+  List<FolderOption> get folderOptions {
+    final entries = _folderCounts.entries.toList()
+      ..sort((a, b) {
+        if (a.key == rootFolder || b.key == rootFolder) {
+          if (a.key == b.key) {
+            return 0;
+          }
+          return a.key == rootFolder ? 1 : -1;
+        }
+        final byName = a.key.toLowerCase().compareTo(b.key.toLowerCase());
+        return byName != 0 ? byName : a.key.compareTo(b.key);
+      });
+    return [
+      for (final entry in entries)
+        FolderOption(name: entry.key, count: entry.value),
+    ];
+  }
+
+  Future<void> load({
+    bool preserveCurrent = false,
+    bool pruneFilters = false,
+  }) async {
     _loading = true;
     _error = null;
     _safeNotify();
     try {
       final eligible = await mediaRepository.eligible(source.platformId);
+      _eligible = eligible;
+      _folderCounts = _countFolders(eligible);
+
       if (eligible.isEmpty) {
+        _filteredEmpty = false;
         _items = const [];
         _index = 0;
         _loading = false;
         _safeNotify();
         return;
       }
+
+      if (pruneFilters) {
+        await _pruneFilter(eligible);
+      }
+
+      final matching = eligible.where(_filter.matches).toList();
+      _filteredEmpty = matching.isEmpty;
+      if (matching.isEmpty) {
+        _items = const [];
+        _index = 0;
+        _loading = false;
+        _safeNotify();
+        return;
+      }
+
       final stats = await watchRepository.statsByAsset();
-      final selectionItems = eligible.map((item) {
+      final selectionItems = matching.map((item) {
         final itemStats = stats[item.assetId] ?? WatchStats.zero;
         return SelectionItem(
           assetId: item.assetId,
@@ -83,7 +136,7 @@ class FeedController extends ChangeNotifier {
         random: _random,
         lastShownId: preserveCurrent ? null : _lastShownId,
       );
-      final byId = {for (final item in eligible) item.assetId: item};
+      final byId = {for (final item in matching) item.assetId: item};
       final ordered = ids
           .map((id) => byId[id])
           .whereType<MediaItem>()
@@ -110,6 +163,32 @@ class FeedController extends ChangeNotifier {
       _loading = false;
       _safeNotify();
     }
+  }
+
+  Map<String, int> _countFolders(List<MediaItem> items) {
+    final counts = <String, int>{};
+    for (final item in items) {
+      final folder = folderOf(item.albumPath);
+      counts[folder] = (counts[folder] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  /// Drops saved folders that no longer exist in the eligible set.
+  ///
+  /// Only call this after a complete index run. Loading a partial first batch
+  /// must not prune saved folders that simply have not been scanned yet.
+  Future<void> _pruneFilter(List<MediaItem> eligible) async {
+    if (_filter.folders.isEmpty) {
+      return;
+    }
+    final available = _countFolders(eligible).keys.toSet();
+    final pruned = _filter.folders.where(available.contains).toSet();
+    if (pruned.length == _filter.folders.length) {
+      return;
+    }
+    _filter = _filter.copyWith(folders: pruned);
+    await settings.saveFilter(_filter);
   }
 
   /// Advances one page. At the end of a round, builds a new one without making
@@ -152,6 +231,50 @@ class FeedController extends ChangeNotifier {
     ];
     _safeNotify();
     await mediaRepository.setFavorite(item.assetId, next);
+    if (!_filter.favoritesOnly || next) {
+      return;
+    }
+    _items = _items
+        .where((entry) => entry.assetId != item.assetId)
+        .toList(growable: false);
+    if (_items.isEmpty) {
+      await load();
+      return;
+    }
+    if (_index >= _items.length) {
+      _index = _items.length - 1;
+    }
+    _lastShownId = current?.assetId ?? _lastShownId;
+    _safeNotify();
+  }
+
+  Future<void> toggleFolder(String folder) async {
+    final next = Set<String>.from(_filter.folders);
+    if (!next.remove(folder)) {
+      next.add(folder);
+    }
+    await _applyFilter(_filter.copyWith(folders: next));
+  }
+
+  Future<void> setFavoritesOnly(bool value) async {
+    if (_filter.favoritesOnly == value) {
+      return;
+    }
+    await _applyFilter(_filter.copyWith(favoritesOnly: value));
+  }
+
+  Future<void> clearFilters() async {
+    if (!_filter.isActive) {
+      return;
+    }
+    await _applyFilter(FeedFilter.none);
+  }
+
+  Future<void> _applyFilter(FeedFilter next) async {
+    _filter = next;
+    _safeNotify();
+    await settings.saveFilter(next);
+    await load(preserveCurrent: true);
   }
 
   Future<void> hideActive() async {
