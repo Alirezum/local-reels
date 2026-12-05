@@ -134,11 +134,11 @@ null; semantics label present.
 
 ## Phase 7: Polish
 
-- [x] T033 Update `mobile/README.md` and root `README.md` for rounds, batch passes, progress, redesign, and 0.4.0
+- [x] T033 Update `mobile/README.md` and root `README.md` for rounds, batch passes, progress, and 0.4.0 (redesign section remains blocked)
 - [x] T034 Update `specs/005-mobile-daily-batch/spec.md` with a note that presentation order is superseded by `006`
 - [x] T035 Run `dart format`, `flutter analyze`, and the full `flutter test` suite
 - [x] T036 Build `dist/local-reels-0.4.0.apk`, verify version/permissions, and compute SHA-256
-- [ ] T037 Commit atomically on `006-mobile-playback-polish` and report the APK path/hash
+- [x] T037 Commit atomically on `006-mobile-playback-polish` and report the APK path/hash
 
 ---
 
