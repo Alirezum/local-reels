@@ -38,11 +38,12 @@ feed, with accurate stats on what you actually watched.
 ## Native mobile app (offline)
 
 `mobile/` is a Flutter client for Android and iOS that plays the photos and videos
-already on the device, with no server and no network access. It covers the Reels MVP:
-library or album source, full-screen feed, favorites, hide/restore, discovery order,
-and on-device watch history. Build and install instructions are in
-[`mobile/README.md`](mobile/README.md). A debug-signed release APK is produced at
-`dist/local-reels-0.1.0.apk` (gitignored, not part of the source tree).
+already on the device, with no server and no network access. It covers the Reels MVP
+plus folder and favorites-only feed filters, recursive Android folder sources, and an
+offline watch dashboard (summary, 7/30/90-day activity, top ten, folder breakdown).
+Build and install instructions are in [`mobile/README.md`](mobile/README.md). A
+debug-signed release APK is produced at `dist/local-reels-0.2.0.apk` (gitignored, not
+part of the source tree).
 
 ## Quickstart (local)
 

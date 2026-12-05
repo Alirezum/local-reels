@@ -63,6 +63,9 @@ The permissions output MUST NOT contain `android.permission.INTERNET`.
 
 ## Manual verification
 
+Status: **not run in this environment** (no emulator or physical device available).
+Run the checklists below on a device before release and record the result here.
+
 ### Feed filters
 
 1. Grant media access and choose **All media**.
@@ -105,7 +108,8 @@ The permissions output MUST NOT contain `android.permission.INTERNET`.
 ## Known gaps
 
 - iOS folder sources are intentionally not offered; the picker keeps albums.
-- Widget tests for the full dashboard rendering depend on the host test harness; the
-  aggregation and controller layers carry the normative coverage.
-- A physical-device pass is still required for permission dialogs, video playback, and
-  lifecycle flushes; record results here before release.
+- A physical-device pass is still required for permission dialogs, video playback,
+  folder-source rescans, filter persistence across process death, and lifecycle
+  flushes; record results here before release.
+- The automated suite runs on the host with `sqflite_common_ffi`; Android MediaStore
+  bucket grouping is covered by pure helper tests, not by a platform integration test.
