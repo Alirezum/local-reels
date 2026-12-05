@@ -101,15 +101,16 @@ void main() {
     );
     expect(controller.batch!.folder, 'DCIM');
     expect(controller.batch!.size, 2);
-    expect(controller.batch!.assetIds, [
+    expect(controller.batch!.assetIds, hasLength(2));
+    expect(controller.batch!.assetIds.toSet(), {
       for (final item in controller.items) item.assetId,
-    ]);
+    });
     expect(await settings.loadBatchSize(), 2);
     expect(await settings.loadBatchFolder(), 'DCIM');
     controller.dispose();
   });
 
-  test('reopening today renders the identical stored order', () async {
+  test('reopening today keeps the identical stored set', () async {
     await media.upsertAll([
       _item('a'),
       _item('b', album: 'DCIM/Other'),
@@ -122,7 +123,8 @@ void main() {
 
     final second = await build(seed: 99);
     expect(second.phase, BatchPhase.feed);
-    expect([for (final item in second.items) item.assetId], order);
+    expect({for (final item in second.items) item.assetId}, order.toSet());
+    expect(second.batch!.assetIds.toSet(), order.toSet());
     second.dispose();
   });
 
@@ -146,7 +148,7 @@ void main() {
     expect(controller.batch!.folder, 'DCIM');
     expect(controller.batch!.size, 2);
     expect(controller.batch!.assetIds, ['b', 'a']);
-    expect([for (final item in controller.items) item.assetId], ['b', 'a']);
+    expect({for (final item in controller.items) item.assetId}, {'b', 'a'});
     controller.dispose();
   });
 
@@ -257,16 +259,63 @@ void main() {
     controller.dispose();
   });
 
-  test('wraps from the last stored item to the first', () async {
-    await media.upsertAll([_item('a'), _item('b')]);
-    final controller = await build();
-    await controller.createNew(2, null);
-    final first = controller.current!.assetId;
+  test('advances through a pass and reshuffles at the end', () async {
+    await media.upsertAll([_item('a'), _item('b'), _item('c'), _item('d')]);
+    final controller = await build(seed: 5);
+    await controller.createNew(4, null);
+    final stored = [...controller.batch!.assetIds];
+    final firstPass = [for (final item in controller.items) item.assetId];
+    expect(controller.positionLabel, '1/4');
+
+    for (var i = 0; i < controller.items.length - 1; i++) {
+      controller.advance();
+    }
+    expect(controller.positionLabel, '4/4');
+    final last = controller.current!.assetId;
 
     controller.advance();
-    expect(controller.current!.assetId, isNot(first));
+    final secondPass = [for (final item in controller.items) item.assetId];
+    expect(controller.positionLabel, '1/4');
+    expect(controller.index, 0);
+    expect(secondPass.toSet(), firstPass.toSet());
+    expect(secondPass, hasLength(4));
+    expect(secondPass.first, isNot(last));
+    expect(controller.batch!.assetIds, stored);
+    controller.dispose();
+  });
+
+  test('every pass is a permutation of the stored set', () async {
+    await media.upsertAll([_item('a'), _item('b'), _item('c'), _item('d')]);
+    final controller = await build(seed: 12);
+    await controller.createNew(4, null);
+    final stored = {...controller.batch!.assetIds};
+
+    for (var pass = 0; pass < 40; pass++) {
+      expect({for (final item in controller.items) item.assetId}, stored);
+      expect(controller.items, hasLength(4));
+      for (var i = 0; i < controller.items.length - 1; i++) {
+        controller.advance();
+      }
+      final last = controller.current!.assetId;
+      controller.advance();
+      expect(controller.current!.assetId, isNot(last));
+    }
+    controller.dispose();
+  });
+
+  test('a single-item batch loops and keeps its pass', () async {
+    await media.upsertAll([_item('a')]);
+    final controller = await build();
+    await controller.createNew(1, null);
+
+    expect(controller.items.single.assetId, 'a');
+    expect(controller.positionLabel, '1/1');
     controller.advance();
-    expect(controller.current!.assetId, first);
+    expect(controller.items.single.assetId, 'a');
+    expect(controller.positionLabel, '1/1');
+    controller.advance();
+    expect(controller.items.single.assetId, 'a');
+    expect(controller.batch!.assetIds, ['a']);
     controller.dispose();
   });
 

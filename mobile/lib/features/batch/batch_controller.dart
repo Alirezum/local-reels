@@ -16,11 +16,12 @@ import '../../services/batch/batch_selection.dart';
 
 enum BatchPhase { loading, setup, choice, feed, empty, error }
 
-/// Owns the daily batch lifecycle: setup, previous choice, stable feed order, and
+/// Owns the daily batch lifecycle: setup, previous choice, shuffled passes, and
 /// per-item actions.
 ///
-/// Stored IDs are rendered in their stored order. Randomness is confined to
-/// [pickBatchIds]/[pickAdditionalId] and only runs when the batch changes.
+/// Stored IDs remain the authoritative set and are never reordered on disk.
+/// Each pass is an ephemeral shuffled permutation of the visible set; passes
+/// continue indefinitely, like the web batch.
 class BatchController extends ChangeNotifier {
   BatchController({
     required this.source,
@@ -268,7 +269,12 @@ class BatchController extends ChangeNotifier {
     if (_items.isEmpty) {
       return;
     }
-    _index = (_index + 1) % _items.length;
+    if (_index < _items.length - 1) {
+      _index++;
+      _safeNotify();
+      return;
+    }
+    _startPass(lastShownId: _items[_index].assetId);
     _safeNotify();
   }
 
@@ -315,8 +321,7 @@ class BatchController extends ChangeNotifier {
       _batch = saved;
       _pool = [..._pool, item];
       if (_items.isEmpty) {
-        _items = [item];
-        _index = 0;
+        _startPass();
         _phase = BatchPhase.feed;
       } else {
         final insertAt = (_index + 1).clamp(0, _items.length);
@@ -422,7 +427,25 @@ class BatchController extends ChangeNotifier {
       pool.add(item);
     }
     _pool = List.unmodifiable(pool);
-    _items = List.of(_pool);
+    _startPass();
+  }
+
+  /// Builds a fresh shuffled pass over [pool]. The previous pass's final item
+  /// is moved away from the front when possible, matching the web batch.
+  void _startPass({String? lastShownId}) {
+    final next = List<MediaItem>.of(_pool);
+    next.shuffle(_random);
+    if (next.length > 1 &&
+        lastShownId != null &&
+        next.first.assetId == lastShownId) {
+      final swap = next.indexWhere((item) => item.assetId != lastShownId);
+      if (swap > 0) {
+        final first = next[0];
+        next[0] = next[swap];
+        next[swap] = first;
+      }
+    }
+    _items = List.unmodifiable(next);
     _index = 0;
   }
 

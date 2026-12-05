@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_reels/data/batch/batch_repository.dart';
 import 'package:local_reels/data/db/app_database.dart';
@@ -23,6 +26,22 @@ MediaItem _item(String id) {
     albumPath: 'DCIM/Camera',
     mediaType: MediaType.video,
     durationMs: 10000,
+    width: 1080,
+    height: 1920,
+    modifiedAt: 1,
+    firstSeenAt: 1,
+    lastSeenAt: 1,
+  );
+}
+
+MediaItem _photo(String id) {
+  return MediaItem(
+    assetId: id,
+    sourceId: 'all',
+    displayName: '$id.jpg',
+    albumPath: 'DCIM/Camera',
+    mediaType: MediaType.image,
+    durationMs: 0,
     width: 1080,
     height: 1920,
     modifiedAt: 1,
@@ -71,8 +90,9 @@ void main() {
 
   Future<void> pumpBatch(
     WidgetTester tester,
-    BatchController controller,
-  ) async {
+    BatchController controller, {
+    PhotoManagerSource? photoSource,
+  }) async {
     tester.view.physicalSize = const Size(420, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -87,7 +107,7 @@ void main() {
           watchRepository: watch,
           batchRepository: batches,
           settings: settings,
-          photoSource: BatchScreenTestSource(),
+          photoSource: photoSource ?? BatchScreenTestSource(),
           clock: clock,
           controller: controller,
         ),
@@ -171,6 +191,54 @@ void main() {
     await disposeScreen(tester);
   });
 
+  testWidgets('swiping past the last batch item starts a shuffled pass', (
+    tester,
+  ) async {
+    final controller = await tester.runAsync(() async {
+      await media.upsertAll([_photo('a'), _photo('b'), _photo('c')]);
+      await batches.save(
+        date: '2026-12-05',
+        size: 3,
+        folder: null,
+        assetIds: const ['a', 'b', 'c'],
+        createdAt: 1,
+      );
+      return loadController();
+    });
+    await pumpBatch(tester, controller!, photoSource: _BatchPhotoSource());
+
+    final stored = [...controller.batch!.assetIds];
+    expect(controller.phase, BatchPhase.feed);
+    expect(controller.positionLabel, '1/3');
+
+    final pageView = find.byType(PageView);
+    Future<void> swipeToNext() async {
+      await tester.drag(pageView, const Offset(0, -800));
+      await tester.pumpAndSettle();
+    }
+
+    await swipeToNext();
+    expect(controller.positionLabel, '2/3');
+    await swipeToNext();
+    expect(controller.positionLabel, '3/3');
+    final last = controller.current!.assetId;
+
+    await tester.drag(pageView, const Offset(0, -800));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    expect(controller.positionLabel, '1/3');
+    expect(controller.current!.assetId, isNot(last));
+    expect(
+      {for (final item in controller.items) item.assetId},
+      {'a', 'b', 'c'},
+    );
+    expect(controller.batch!.assetIds, stored);
+
+    await disposeScreen(tester);
+  });
+
   testWidgets('new set opens setup from the choice screen', (tester) async {
     final controller = await tester.runAsync(() async {
       await media.upsertAll([_item('a')]);
@@ -197,3 +265,17 @@ void main() {
 /// The setup/choice/empty tests never build [ReelPage]; this keeps the required
 /// photo source dependency explicit without touching platform channels.
 class BatchScreenTestSource extends PhotoManagerSource {}
+
+class _BatchPhotoSource extends PhotoManagerSource {
+  @override
+  Future<File?> fileFor(String assetId) async => null;
+
+  @override
+  Future<Uint8List?> thumbnailFor(
+    String assetId, {
+    required int width,
+    required int height,
+  }) async {
+    return null;
+  }
+}

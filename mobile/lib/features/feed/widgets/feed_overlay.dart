@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/media/media_item.dart';
 import '../../../services/discovery/selection.dart';
+import '../../../services/playback/playback_progress.dart';
 import '../../../theme/app_theme.dart';
+import 'playback_scrubber.dart';
 
 class FeedOverlay extends StatelessWidget {
   const FeedOverlay({
@@ -18,6 +21,7 @@ class FeedOverlay extends StatelessWidget {
     required this.onFilters,
     required this.onBatch,
     required this.onDashboard,
+    required this.progress,
     this.filterActive = false,
     this.activeFilterCount = 0,
     this.indexing = false,
@@ -37,6 +41,7 @@ class FeedOverlay extends StatelessWidget {
   final VoidCallback onFilters;
   final VoidCallback onBatch;
   final VoidCallback onDashboard;
+  final ValueListenable<PlaybackProgress?> progress;
   final bool filterActive;
   final int activeFilterCount;
   final bool indexing;
@@ -62,8 +67,7 @@ class FeedOverlay extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const _Wordmark(),
-                      const Spacer(),
+                      const Expanded(child: _Wordmark()),
                       _PillButton(
                         label: order.shortLabel,
                         icon: order == FeedOrder.weighted
@@ -177,6 +181,8 @@ class FeedOverlay extends StatelessWidget {
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
+                const SizedBox(height: 10),
+                PlaybackScrubber(progress: progress),
               ],
             ),
           ),
@@ -220,12 +226,16 @@ class _Wordmark extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          'LOCAL REELS',
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            letterSpacing: 2.2,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+        Flexible(
+          child: Text(
+            'LOCAL REELS',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              letterSpacing: 2.2,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
           ),
         ),
       ],

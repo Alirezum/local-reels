@@ -18,11 +18,16 @@ network request; the release Android manifest does not request `INTERNET`.
   and favorites-only. Filters persist across restarts, combine with discovery order,
   and show a dedicated no-matches state with a clear action.
 - Stable daily batch: pick 1-500 random items from the whole library or one top-level
-  folder (subfolders included). Today's set and order persist across restarts; a
-  previous day can be continued or replaced. The batch feed supports favorite, hide,
-  remove, add one random unused item, new set, mute, and dashboard access.
+  folder (subfolders included). Today's stored set persists across restarts and a
+  previous day can be continued or replaced. The viewer shuffles the set for each
+  pass (on open and after the last item) and loops passes indefinitely, like the web;
+  it supports favorite, hide, remove, add one random unused item, new set, mute, and
+  dashboard access.
 - Weighted discovery (`1 / (1 + views + watchedMinutes / 5)`) and random order,
-  with a fresh complete round at the end and no immediate repeat of the last item.
+  with a fresh complete round after the last slide and no immediate repeat of the
+  last item.
+- Current/total playback time and a thin progress bar for the active video, in both
+  the feed and the batch viewer.
 - On-device watch tracking: accrual only while a video is playing, flushes every
   5 seconds and on pause/background/page change, and views derived with a 30-second
   session gap.
@@ -54,7 +59,8 @@ flutter test
 `flutter test` runs the discovery contract vectors, round rules, watch
 accrual/flush/session boundaries, SQLite repositories and schema migration, indexing,
 feed and batch controllers, folder matching, filter persistence, dashboard aggregation,
-and dashboard/filter/batch widget behavior.
+playback progress formatting, round/pass advance UI, and dashboard/filter/batch widget
+behavior.
 
 ## Run on a device
 
@@ -74,10 +80,10 @@ batch and the watch dashboard.
 ```bash
 cd mobile
 flutter build apk --release
-cp build/app/outputs/flutter-apk/app-release.apk ../dist/local-reels-0.3.0.apk
+cp build/app/outputs/flutter-apk/app-release.apk ../dist/local-reels-0.4.0.apk
 ```
 
-The produced APK is `com.localreel.local_reels` version `0.3.0+3`, minSdk 29, target 36.
+The produced APK is `com.localreel.local_reels` version `0.4.0+4`, minSdk 29, target 36.
 The Flutter template signs release builds with the debug keystore so the APK can be
 sideloaded. For distribution, configure a real release keystore in
 `android/app/build.gradle.kts` and never commit the keystore or passwords.
@@ -85,9 +91,9 @@ sideloaded. For distribution, configure a real release keystore in
 Install:
 
 ```bash
-adb install -r ../dist/local-reels-0.3.0.apk
-sha256sum ../dist/local-reels-0.3.0.apk
-# 8cda7b675f7690385d025ab311d530eecf9dcbc1741c4afdbefa0041de13f071
+adb install -r ../dist/local-reels-0.4.0.apk
+sha256sum ../dist/local-reels-0.4.0.apk
+# d4685a13e6fcfbc85f3e6ccc43a6e2ab63467188690d275be84f51148915599e
 ```
 
 The first Android build may download Gradle, the Android Gradle Plugin, Kotlin, and
@@ -121,16 +127,18 @@ access.
 The app keeps one private SQLite database. Schema version 2 adds a `daily_batches`
 table (`date`, `size`, `folder`, ordered JSON `asset_ids`, `created_at`). Upgrading
 from version 1 creates that table in place without touching media, favorites, hidden
-state, or watch events. Batch selection is random only at creation; reopening a batch
-renders the stored order unchanged.
+state, or watch events. The stored `asset_ids` order is authoritative and is never
+rewritten by shuffling; selection is random only at creation, while each viewing pass
+is an in-memory shuffled permutation of that stored set.
 
 ## Known gaps
 
 - No emulator or physical device was available in the build environment, so the
   manual permission/playback/filter/dashboard/batch checklists in
   `specs/003-native-reels-mvp/quickstart.md`,
-  `specs/004-mobile-filters-dashboard/quickstart.md`, and
-  `specs/005-mobile-daily-batch/quickstart.md` have not been executed here.
+  `specs/004-mobile-filters-dashboard/quickstart.md`,
+  `specs/005-mobile-daily-batch/quickstart.md`, and
+  `specs/006-mobile-playback-polish/quickstart.md` have not been executed here.
 - Widget tests for onboarding, playback controls, the batch feed itself, and the
   hidden list were not written in this pass; their controller/repository behavior is
   covered by the existing tests. The device integration test is not present.
@@ -152,6 +160,7 @@ lib/
   data/watch/                  append-only watch events and repositories
   services/batch/              pure batch selection helpers
   services/discovery/          weight and round construction
+  services/playback/           playback progress value and time formatting
   services/stats/              pure dashboard aggregation
   services/watch/              tracker and session derivation
   features/onboarding/         permission and folder/album picker

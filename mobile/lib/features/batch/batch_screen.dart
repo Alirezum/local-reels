@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,10 +12,13 @@ import '../../data/media/media_source.dart';
 import '../../data/media/photo_manager_source.dart';
 import '../../data/settings/settings_store.dart';
 import '../../data/watch/watch_repository.dart';
+import '../../services/playback/playback_progress.dart';
 import '../../services/watch/watch_tracker.dart';
 import '../../theme/app_theme.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../feed/widgets/playback_scrubber.dart';
 import '../feed/widgets/reel_page.dart';
+import '../feed/widgets/round_advance_page.dart';
 import 'batch_controller.dart';
 
 class BatchScreen extends StatefulWidget {
@@ -50,8 +54,12 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
   late final bool _ownsController;
   late final WatchTracker _tracker;
   late PageController _pageController;
+  final ValueNotifier<PlaybackProgress?> _progress =
+      ValueNotifier<PlaybackProgress?>(null);
   Timer? _tickTimer;
   bool _appActive = true;
+  bool _atPassGate = false;
+  bool _advancingPass = false;
 
   @override
   void initState() {
@@ -102,6 +110,8 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
     } else if (_pageController.hasClients) {
       final page = _pageController.page?.round() ?? 0;
       if (page != _controller.index) {
+        _progress.value = null;
+        _atPassGate = false;
         _jumpToCurrent();
       }
     }
@@ -121,8 +131,29 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
   }
 
   void _onPageChanged(int index) {
+    _progress.value = null;
     unawaited(_tracker.pause());
+    final gate = index >= _controller.items.length;
+    if (gate) {
+      if (!_atPassGate) {
+        setState(() => _atPassGate = true);
+      }
+      _advancePass();
+      return;
+    }
+    if (_atPassGate) {
+      setState(() => _atPassGate = false);
+    }
     _controller.setIndex(index);
+  }
+
+  void _advancePass() {
+    if (_advancingPass || _controller.items.isEmpty) {
+      return;
+    }
+    _advancingPass = true;
+    _controller.advance();
+    _advancingPass = false;
   }
 
   void _onPlayingChanged(bool playing, String assetId) {
@@ -175,6 +206,7 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
       _controller.dispose();
     }
     unawaited(_tracker.pause());
+    _progress.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -239,16 +271,29 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
             controller: _pageController,
             scrollDirection: Axis.vertical,
             onPageChanged: _onPageChanged,
-            itemCount: controller.items.length,
+            itemCount: controller.items.length + 1,
             itemBuilder: (context, index) {
+              if (index >= controller.items.length) {
+                return RoundAdvancePage(
+                  key: const Key('batch-pass-gate'),
+                  title: 'Starting another pass',
+                  message:
+                      'The same daily set is being shuffled for another pass.',
+                  loading: true,
+                  error: null,
+                  onRetry: _advancePass,
+                  batch: true,
+                );
+              }
               final pageItem = controller.items[index];
               return ReelPage(
                 key: ValueKey(pageItem.assetId),
                 item: pageItem,
-                active: index == controller.index,
+                active: index == controller.index && !_atPassGate,
                 appActive: _appActive,
                 muted: controller.muted,
                 photoSource: widget.photoSource,
+                progress: _progress,
                 onPlayingChanged: _onPlayingChanged,
                 onError: _onItemError,
               );
@@ -259,29 +304,35 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
             onBack: () => Navigator.of(context).pop(),
             onNewSet: controller.openSetup,
           ),
-          Positioned(
-            right: 14,
-            bottom: 26,
-            child: SafeArea(
-              top: false,
-              child: _BatchActionRail(
-                item: item,
-                muted: controller.muted,
-                busy: controller.busy,
-                onDashboard: () => unawaited(_openDashboard()),
-                onToggleMute: () => unawaited(controller.toggleMute()),
-                onToggleFavorite: () => unawaited(controller.toggleFavorite()),
-                onHide: () => unawaited(controller.hideActive()),
-                onRemove: () => unawaited(controller.removeActive()),
+          if (!_atPassGate)
+            Positioned(
+              right: 14,
+              bottom: 26,
+              child: SafeArea(
+                top: false,
+                child: _BatchActionRail(
+                  item: item,
+                  muted: controller.muted,
+                  busy: controller.busy,
+                  onDashboard: () => unawaited(_openDashboard()),
+                  onToggleMute: () => unawaited(controller.toggleMute()),
+                  onToggleFavorite: () =>
+                      unawaited(controller.toggleFavorite()),
+                  onHide: () => unawaited(controller.hideActive()),
+                  onRemove: () => unawaited(controller.removeActive()),
+                ),
               ),
             ),
-          ),
-          Positioned(
-            left: 20,
-            right: 92,
-            bottom: 28,
-            child: SafeArea(top: false, child: _BatchCaption(item: item)),
-          ),
+          if (!_atPassGate)
+            Positioned(
+              left: 20,
+              right: 92,
+              bottom: 28,
+              child: SafeArea(
+                top: false,
+                child: _BatchCaption(item: item, progress: _progress),
+              ),
+            ),
         ],
       ),
     );
@@ -906,9 +957,10 @@ class _BatchActionRail extends StatelessWidget {
 }
 
 class _BatchCaption extends StatelessWidget {
-  const _BatchCaption({required this.item});
+  const _BatchCaption({required this.item, required this.progress});
 
   final MediaItem item;
+  final ValueListenable<PlaybackProgress?> progress;
 
   @override
   Widget build(BuildContext context) {
@@ -948,6 +1000,8 @@ class _BatchCaption extends StatelessWidget {
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
+        const SizedBox(height: 10),
+        PlaybackScrubber(progress: progress),
       ],
     );
   }

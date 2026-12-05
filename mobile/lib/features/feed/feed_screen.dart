@@ -9,6 +9,7 @@ import '../../data/media/media_repository.dart';
 import '../../data/media/photo_manager_source.dart';
 import '../../data/watch/watch_repository.dart';
 import '../../services/discovery/selection.dart';
+import '../../services/playback/playback_progress.dart';
 import '../../services/watch/watch_tracker.dart';
 import '../../theme/app_theme.dart';
 import '../batch/batch_screen.dart';
@@ -19,6 +20,7 @@ import 'feed_controller.dart';
 import 'widgets/feed_overlay.dart';
 import 'widgets/filter_sheet.dart';
 import 'widgets/reel_page.dart';
+import 'widgets/round_advance_page.dart';
 
 class FeedScreen extends StatefulWidget {
   const FeedScreen({
@@ -57,9 +59,14 @@ class FeedScreen extends StatefulWidget {
 class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
   late final WatchTracker _tracker;
   late PageController _pageController;
+  final ValueNotifier<PlaybackProgress?> _progress =
+      ValueNotifier<PlaybackProgress?>(null);
   Timer? _tickTimer;
   int _roundId = 0;
   bool _appActive = true;
+  bool _atRoundGate = false;
+  bool _advancingRound = false;
+  String? _nextRoundError;
 
   @override
   void initState() {
@@ -110,12 +117,19 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     }
     if (widget.controller.roundId != _roundId) {
       _roundId = widget.controller.roundId;
+      _progress.value = null;
+      if (_atRoundGate || _advancingRound) {
+        _atRoundGate = false;
+        _advancingRound = false;
+        _nextRoundError = null;
+      }
       _jumpToCurrent();
     } else {
       final page = _pageController.hasClients
           ? (_pageController.page?.round() ?? 0)
           : 0;
-      if (page != widget.controller.index) {
+      if (page != widget.controller.index && !_atRoundGate) {
+        _progress.value = null;
         _jumpToCurrent();
       }
     }
@@ -135,8 +149,50 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
   }
 
   void _onPageChanged(int index) {
+    _progress.value = null;
     unawaited(_tracker.pause());
+    final gate = index >= widget.controller.items.length;
+    if (gate) {
+      if (!_atRoundGate) {
+        setState(() => _atRoundGate = true);
+      }
+      unawaited(_startNextRound());
+      return;
+    }
+    if (_atRoundGate) {
+      setState(() => _atRoundGate = false);
+    }
     widget.controller.setIndex(index);
+  }
+
+  Future<void> _startNextRound() async {
+    if (_advancingRound) {
+      return;
+    }
+    final startRound = widget.controller.roundId;
+    setState(() {
+      _advancingRound = true;
+      _nextRoundError = null;
+    });
+    try {
+      await widget.controller.advance();
+    } catch (error) {
+      if (mounted) {
+        setState(() => _nextRoundError = error.toString());
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    final failed =
+        widget.controller.roundId == startRound &&
+        widget.controller.index >= widget.controller.items.length - 1;
+    setState(() {
+      _advancingRound = false;
+      _nextRoundError = failed
+          ? (widget.controller.error ?? 'The next round could not be prepared.')
+          : null;
+    });
   }
 
   void _onPlayingChanged(bool playing, String assetId) {
@@ -234,6 +290,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     _tickTimer?.cancel();
     widget.controller.removeListener(_onControllerChanged);
     unawaited(_tracker.pause());
+    _progress.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -270,26 +327,38 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
             controller: _pageController,
             scrollDirection: Axis.vertical,
             onPageChanged: _onPageChanged,
-            itemCount: controller.items.length,
+            itemCount: controller.items.length + 1,
             itemBuilder: (context, index) {
+              if (index >= controller.items.length) {
+                return RoundAdvancePage(
+                  key: const Key('feed-round-gate'),
+                  title: 'Starting the next round',
+                  message: 'A fresh pass through your eligible media is being prepared.',
+                  loading: _advancingRound || _nextRoundError == null,
+                  error: _nextRoundError,
+                  onRetry: () => unawaited(_startNextRound()),
+                );
+              }
               final pageItem = controller.items[index];
               return ReelPage(
                 key: ValueKey(pageItem.assetId),
                 item: pageItem,
-                active: index == controller.index,
+                active: index == controller.index && !_atRoundGate,
                 appActive: _appActive,
                 muted: controller.muted,
                 photoSource: widget.photoSource,
+                progress: _progress,
                 onPlayingChanged: _onPlayingChanged,
                 onError: _onItemError,
               );
             },
           ),
-          if (item != null)
+          if (item != null && !_atRoundGate)
             FeedOverlay(
               item: item,
               muted: controller.muted,
               order: controller.order,
+              progress: _progress,
               onToggleMute: () => unawaited(controller.toggleMute()),
               onToggleFavorite: () => unawaited(controller.toggleFavorite()),
               onHide: () => unawaited(controller.hideActive()),

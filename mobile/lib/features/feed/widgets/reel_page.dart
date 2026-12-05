@@ -1,11 +1,12 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../data/media/media_item.dart';
 import '../../../data/media/photo_manager_source.dart';
+import '../../../services/playback/playback_progress.dart';
 import '../../../theme/app_theme.dart';
 
 class ReelPage extends StatefulWidget {
@@ -18,6 +19,7 @@ class ReelPage extends StatefulWidget {
     required this.photoSource,
     required this.onPlayingChanged,
     required this.onError,
+    this.progress,
   });
 
   final MediaItem item;
@@ -27,6 +29,10 @@ class ReelPage extends StatefulWidget {
   final PhotoManagerSource photoSource;
   final void Function(bool playing, String assetId) onPlayingChanged;
   final void Function(MediaItem item) onError;
+
+  /// Shared transport sink owned by the screen. Only the active page writes to
+  /// it; [null] means there is nothing meaningful to display.
+  final ValueNotifier<PlaybackProgress?>? progress;
 
   @override
   State<ReelPage> createState() => _ReelPageState();
@@ -68,6 +74,9 @@ class _ReelPageState extends State<ReelPage> {
   void didUpdateWidget(covariant ReelPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.item.assetId != widget.item.assetId) {
+      if (widget.active) {
+        widget.progress?.value = null;
+      }
       _disposeVideo();
       _failed = false;
       _errorReported = false;
@@ -121,9 +130,11 @@ class _ReelPageState extends State<ReelPage> {
         _video = controller;
         _loadingVideo = false;
       });
+      _publishProgress();
       if (widget.active && widget.appActive && !_userPaused && !_reduceMotion) {
         await controller.play();
         _report(true);
+        _publishProgress();
       }
     } catch (_) {
       await controller.dispose();
@@ -140,11 +151,37 @@ class _ReelPageState extends State<ReelPage> {
       _fail();
       return;
     }
+    _publishProgress();
     if (video.value.isPlaying != _lastIsPlaying) {
       _lastIsPlaying = video.value.isPlaying;
       if (mounted) {
         setState(() {});
       }
+    }
+  }
+
+  void _publishProgress() {
+    final notifier = widget.progress;
+    if (notifier == null || !widget.active) {
+      return;
+    }
+    final video = _video;
+    if (video == null ||
+        !video.value.isInitialized ||
+        video.value.hasError ||
+        video.value.duration <= Duration.zero) {
+      if (notifier.value != null) {
+        notifier.value = null;
+      }
+      return;
+    }
+    final next = PlaybackProgress(
+      position: video.value.position,
+      duration: video.value.duration,
+      playing: video.value.isPlaying,
+    );
+    if (notifier.value != next) {
+      notifier.value = next;
     }
   }
 
@@ -160,6 +197,7 @@ class _ReelPageState extends State<ReelPage> {
       }
       await video.seekTo(Duration.zero);
       _report(false);
+      _publishProgress();
       return;
     }
     if (!widget.appActive) {
@@ -167,11 +205,15 @@ class _ReelPageState extends State<ReelPage> {
         await video.pause();
       }
       _report(false);
+      _publishProgress();
       return;
     }
     if (!_userPaused && !_reduceMotion) {
       await video.play();
       _report(true);
+      _publishProgress();
+    } else {
+      _publishProgress();
     }
   }
 
@@ -192,6 +234,7 @@ class _ReelPageState extends State<ReelPage> {
     if (mounted) {
       setState(() {});
     }
+    _publishProgress();
   }
 
   void _report(bool playing) {
@@ -206,6 +249,9 @@ class _ReelPageState extends State<ReelPage> {
       return;
     }
     _errorReported = true;
+    if (widget.active) {
+      widget.progress?.value = null;
+    }
     if (mounted) {
       setState(() => _failed = true);
     }

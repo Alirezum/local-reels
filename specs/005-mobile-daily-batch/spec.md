@@ -8,6 +8,11 @@
 
 **Input**: User description: "add batch like the function in the web ... do with the spec kit. The other web features are already in the app; only the batch is missing."
 
+> **Superseded in part by `006-mobile-playback-polish`**: the stored batch set and its
+> `asset_ids` order remain authoritative on disk, but the mobile UI now presents a fresh
+> shuffled pass when the batch opens and whenever the viewer passes the last item. The
+> stable-rendered-order requirement below is historical; see `006` for current behavior.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Create and reopen today's batch (Priority: P1)
