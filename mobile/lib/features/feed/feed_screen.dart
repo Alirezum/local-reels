@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/clock.dart';
+import '../../data/batch/batch_repository.dart';
 import '../../data/media/media_item.dart';
 import '../../data/media/media_repository.dart';
 import '../../data/media/photo_manager_source.dart';
@@ -10,6 +11,7 @@ import '../../data/watch/watch_repository.dart';
 import '../../services/discovery/selection.dart';
 import '../../services/watch/watch_tracker.dart';
 import '../../theme/app_theme.dart';
+import '../batch/batch_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../settings/hidden_screen.dart';
 import '../settings/settings_screen.dart';
@@ -24,6 +26,7 @@ class FeedScreen extends StatefulWidget {
     required this.controller,
     required this.mediaRepository,
     required this.watchRepository,
+    required this.batchRepository,
     required this.photoSource,
     required this.onChangeSource,
     required this.onRescan,
@@ -37,6 +40,7 @@ class FeedScreen extends StatefulWidget {
   final FeedController controller;
   final MediaRepository mediaRepository;
   final WatchRepository watchRepository;
+  final BatchRepository batchRepository;
   final PhotoManagerSource photoSource;
   final VoidCallback onChangeSource;
   final Future<void> Function()? onRescan;
@@ -163,6 +167,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
           controller: widget.controller,
           mediaRepository: widget.mediaRepository,
           watchRepository: widget.watchRepository,
+          batchRepository: widget.batchRepository,
           photoSource: widget.photoSource,
           onRescan: widget.onRescan,
           clock: widget.clock,
@@ -176,6 +181,25 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
 
   Future<void> _openFilters() {
     return FilterSheet.show(context, widget.controller);
+  }
+
+  Future<void> _openBatch() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => BatchScreen(
+          source: widget.controller.source,
+          mediaRepository: widget.mediaRepository,
+          watchRepository: widget.watchRepository,
+          batchRepository: widget.batchRepository,
+          settings: widget.controller.settings,
+          photoSource: widget.photoSource,
+          clock: widget.clock,
+        ),
+      ),
+    );
+    if (mounted) {
+      unawaited(widget.controller.load(preserveCurrent: true));
+    }
   }
 
   Future<void> _openDashboard() {
@@ -278,6 +302,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
               ),
               onSettings: () => unawaited(_openSettings()),
               onFilters: () => unawaited(_openFilters()),
+              onBatch: () => unawaited(_openBatch()),
               onDashboard: () => unawaited(_openDashboard()),
               filterActive: controller.filterActive,
               activeFilterCount:

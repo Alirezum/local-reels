@@ -16,6 +16,7 @@ class FeedOverlay extends StatelessWidget {
     required this.onToggleOrder,
     required this.onSettings,
     required this.onFilters,
+    required this.onBatch,
     required this.onDashboard,
     this.filterActive = false,
     this.activeFilterCount = 0,
@@ -34,6 +35,7 @@ class FeedOverlay extends StatelessWidget {
   final VoidCallback onToggleOrder;
   final VoidCallback onSettings;
   final VoidCallback onFilters;
+  final VoidCallback onBatch;
   final VoidCallback onDashboard;
   final bool filterActive;
   final int activeFilterCount;
@@ -106,6 +108,12 @@ class FeedOverlay extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                _CircleButton(
+                  icon: Icons.playlist_play_rounded,
+                  semanticLabel: 'Daily batch',
+                  onTap: onBatch,
+                ),
+                const SizedBox(height: 12),
                 _CircleButton(
                   icon: Icons.insights_outlined,
                   semanticLabel: 'Watch dashboard',

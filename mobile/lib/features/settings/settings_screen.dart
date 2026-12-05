@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_info.dart';
 import '../../core/clock.dart';
+import '../../data/batch/batch_repository.dart';
 import '../../data/media/media_repository.dart';
 import '../../data/media/photo_manager_source.dart';
 import '../../data/watch/watch_repository.dart';
 import '../../services/discovery/selection.dart';
 import '../../theme/app_theme.dart';
+import '../batch/batch_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../feed/feed_controller.dart';
 import '../feed/widgets/filter_sheet.dart';
@@ -20,6 +22,7 @@ class SettingsScreen extends StatelessWidget {
     required this.controller,
     required this.mediaRepository,
     required this.watchRepository,
+    required this.batchRepository,
     required this.photoSource,
     this.onRescan,
     this.clock = const SystemClock(),
@@ -28,6 +31,7 @@ class SettingsScreen extends StatelessWidget {
   final FeedController controller;
   final MediaRepository mediaRepository;
   final WatchRepository watchRepository;
+  final BatchRepository batchRepository;
   final PhotoManagerSource photoSource;
   final Future<void> Function()? onRescan;
   final Clock clock;
@@ -68,6 +72,17 @@ class SettingsScreen extends StatelessWidget {
                 subtitle: Text(_filterSummary(controller)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => unawaited(FilterSheet.show(context, controller)),
+              ),
+              const Divider(height: 1),
+              const _SectionHeader('Watch'),
+              ListTile(
+                leading: const Icon(Icons.playlist_play_rounded),
+                title: const Text('Daily batch'),
+                subtitle: const Text(
+                  'A fixed set of random media for today, including actions.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => unawaited(_openBatch(context)),
               ),
               ListTile(
                 leading: const Icon(Icons.insights_outlined),
@@ -196,6 +211,25 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openBatch(BuildContext context) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => BatchScreen(
+          source: controller.source,
+          mediaRepository: mediaRepository,
+          watchRepository: watchRepository,
+          batchRepository: batchRepository,
+          settings: controller.settings,
+          photoSource: photoSource,
+          clock: clock,
+        ),
+      ),
+    );
+    if (context.mounted) {
+      unawaited(controller.load(preserveCurrent: true));
+    }
   }
 
   String _filterSummary(FeedController controller) {

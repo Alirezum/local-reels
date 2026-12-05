@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/app_info.dart';
 import 'core/clock.dart';
+import 'data/batch/batch_repository.dart';
 import 'data/db/app_database.dart';
 import 'data/media/media_indexer.dart';
 import 'data/media/media_repository.dart';
@@ -32,6 +33,7 @@ class _LocalReelsAppState extends State<LocalReelsApp> {
   SettingsStore? _settings;
   MediaRepository? _mediaRepository;
   WatchRepository? _watchRepository;
+  BatchRepository? _batchRepository;
   FeedController? _feedController;
   Future<void>? _feedCreation;
 
@@ -58,9 +60,11 @@ class _LocalReelsAppState extends State<LocalReelsApp> {
       final settings = _settings ?? SettingsStore(db, clock: widget.clock);
       final mediaRepository = _mediaRepository ?? MediaRepository(db);
       final watchRepository = _watchRepository ?? WatchRepository(db);
+      final batchRepository = _batchRepository ?? BatchRepository(db);
       _settings = settings;
       _mediaRepository = mediaRepository;
       _watchRepository = watchRepository;
+      _batchRepository = batchRepository;
 
       final source = _source ?? await settings.loadSource();
       if (!mounted) {
@@ -341,6 +345,7 @@ class _LocalReelsAppState extends State<LocalReelsApp> {
       controller: controller,
       mediaRepository: _mediaRepository!,
       watchRepository: _watchRepository!,
+      batchRepository: _batchRepository!,
       photoSource: _photoSource,
       onChangeSource: () => unawaited(_changeSource()),
       onRescan: () => _reindex(source),
