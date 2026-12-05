@@ -30,6 +30,10 @@ adb install -r ../dist/local-reels-0.3.0.apk
 
 ## Automated checks
 
+Status 2026-12-05: `dart format --set-exit-if-changed`, `flutter analyze --no-pub`,
+and the full `flutter test` suite pass (139 tests). The release APK was built and
+verified; on-device checks below remain pending because no device is available.
+
 - `test/services/batch_selection_test.dart`: size clamping, uniqueness, reproducibility,
   add-exclusion.
 - `test/core/dates_test.dart`: local date key formatting and rollover.
@@ -67,3 +71,11 @@ sha256sum dist/local-reels-0.3.0.apk
 /opt/android-sdk/build-tools/36.0.0/aapt2 dump permissions dist/local-reels-0.3.0.apk
 /opt/android-sdk/build-tools/36.0.0/apksigner verify --print-certs dist/local-reels-0.3.0.apk
 ```
+
+Delivered:
+
+- APK: `dist/local-reels-0.3.0.apk`
+- SHA-256: `8cda7b675f7690385d025ab311d530eecf9dcbc1741c4afdbefa0041de13f071`
+- Package: `com.localreel.local_reels`, version `0.3.0+3`, minSdk 29, target 36
+- Permissions: no `android.permission.INTERNET`
+- Signing: Android debug certificate (sideload only)
