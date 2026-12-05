@@ -117,4 +117,42 @@ class SettingsStore {
     await saveFolders(filter.folders);
     await saveFavoritesOnly(filter.favoritesOnly);
   }
+
+  Future<int> loadBatchSize() async {
+    final parsed = int.tryParse(await _get('batch.size') ?? '');
+    if (parsed == null) {
+      return 10;
+    }
+    if (parsed < 1) {
+      return 1;
+    }
+    if (parsed > 500) {
+      return 500;
+    }
+    return parsed;
+  }
+
+  Future<void> saveBatchSize(int size) {
+    final clamped = size < 1
+        ? 1
+        : size > 500
+        ? 500
+        : size;
+    return _set('batch.size', '$clamped');
+  }
+
+  Future<String?> loadBatchFolder() async {
+    final value = (await _get('batch.folder'))?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  Future<void> saveBatchFolder(String? folder) {
+    final value = folder?.trim() ?? '';
+    return _set('batch.folder', value);
+  }
+
+  Future<void> saveBatchSetup({required int size, String? folder}) async {
+    await saveBatchSize(size);
+    await saveBatchFolder(folder);
+  }
 }

@@ -7,7 +7,7 @@ class AppDatabase {
 
   final Database db;
 
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
   static const String fileName = 'local_reels.db';
 
   static Future<AppDatabase> open({String? path, bool enableWal = true}) async {
@@ -21,6 +21,7 @@ class AppDatabase {
         }
       },
       onCreate: _createSchema,
+      onUpgrade: _upgradeSchema,
     );
     return AppDatabase._(database);
   }
@@ -73,6 +74,29 @@ class AppDatabase {
         key        TEXT PRIMARY KEY,
         value      TEXT NOT NULL,
         updated_at INTEGER NOT NULL
+      )
+    ''');
+    await _createDailyBatches(db);
+  }
+
+  static Future<void> _upgradeSchema(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      await _createDailyBatches(db);
+    }
+  }
+
+  static Future<void> _createDailyBatches(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS daily_batches (
+        date       TEXT PRIMARY KEY,
+        size       INTEGER NOT NULL,
+        folder     TEXT,
+        asset_ids  TEXT NOT NULL DEFAULT '[]',
+        created_at INTEGER NOT NULL
       )
     ''');
   }

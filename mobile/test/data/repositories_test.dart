@@ -305,5 +305,18 @@ void main() {
       expect(await settings.loadFolders(), isEmpty);
       expect(await settings.loadFavoritesOnly(), isFalse);
     });
+
+    test('batch setup defaults are 10/all and survive clamping', () async {
+      expect(await settings.loadBatchSize(), 10);
+      expect(await settings.loadBatchFolder(), isNull);
+
+      await settings.saveBatchSetup(size: 0, folder: '  DCIM  ');
+      expect(await settings.loadBatchSize(), 1);
+      expect(await settings.loadBatchFolder(), 'DCIM');
+
+      await settings.saveBatchSetup(size: 900, folder: '   ');
+      expect(await settings.loadBatchSize(), 500);
+      expect(await settings.loadBatchFolder(), isNull);
+    });
   });
 }
