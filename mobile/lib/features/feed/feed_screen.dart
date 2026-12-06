@@ -13,8 +13,6 @@ import '../../services/playback/playback_progress.dart';
 import '../../services/watch/watch_tracker.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/local_reels_ui.dart';
-import '../batch/batch_screen.dart';
-import '../dashboard/dashboard_screen.dart';
 import '../settings/hidden_screen.dart';
 import '../settings/settings_screen.dart';
 import 'feed_controller.dart';
@@ -62,6 +60,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
   late PageController _pageController;
   final ValueNotifier<PlaybackProgress?> _progress =
       ValueNotifier<PlaybackProgress?>(null);
+  final ValueNotifier<Duration?> _seekRequests = ValueNotifier<Duration?>(null);
   Timer? _tickTimer;
   int _roundId = 0;
   bool _appActive = true;
@@ -119,6 +118,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     if (widget.controller.roundId != _roundId) {
       _roundId = widget.controller.roundId;
       _progress.value = null;
+      _seekRequests.value = null;
       if (_atRoundGate || _advancingRound) {
         _atRoundGate = false;
         _advancingRound = false;
@@ -131,6 +131,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
           : 0;
       if (page != widget.controller.index && !_atRoundGate) {
         _progress.value = null;
+        _seekRequests.value = null;
         _jumpToCurrent();
       }
     }
@@ -149,8 +150,13 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     });
   }
 
+  void _seek(Duration target) {
+    _seekRequests.value = target;
+  }
+
   void _onPageChanged(int index) {
     _progress.value = null;
+    _seekRequests.value = null;
     unawaited(_tracker.pause());
     final gate = index >= widget.controller.items.length;
     if (gate) {
@@ -240,43 +246,13 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     return FilterSheet.show(context, widget.controller);
   }
 
-  Future<void> _openBatch() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => BatchScreen(
-          source: widget.controller.source,
-          mediaRepository: widget.mediaRepository,
-          watchRepository: widget.watchRepository,
-          batchRepository: widget.batchRepository,
-          settings: widget.controller.settings,
-          photoSource: widget.photoSource,
-          clock: widget.clock,
-        ),
-      ),
-    );
-    if (mounted) {
-      unawaited(widget.controller.load(preserveCurrent: true));
-    }
-  }
-
-  Future<void> _openDashboard() {
-    return Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => DashboardScreen(
-          mediaRepository: widget.mediaRepository,
-          watchRepository: widget.watchRepository,
-          clock: widget.clock,
-        ),
-      ),
-    );
-  }
-
   Future<void> _openHidden() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => HiddenScreen(
           mediaRepository: widget.mediaRepository,
           photoSource: widget.photoSource,
+          muted: widget.controller.muted,
         ),
       ),
     );
@@ -292,6 +268,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     widget.controller.removeListener(_onControllerChanged);
     unawaited(_tracker.pause());
     _progress.dispose();
+    _seekRequests.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -349,6 +326,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                 muted: controller.muted,
                 photoSource: widget.photoSource,
                 progress: _progress,
+                seekRequests: _seekRequests,
                 onPlayingChanged: _onPlayingChanged,
                 onError: _onItemError,
               );
@@ -360,6 +338,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
               muted: controller.muted,
               order: controller.order,
               progress: _progress,
+              onSeek: _seek,
               onToggleMute: () => unawaited(controller.toggleMute()),
               onToggleFavorite: () => unawaited(controller.toggleFavorite()),
               onHide: () => unawaited(controller.hideActive()),
@@ -371,13 +350,6 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                 ),
               ),
               onSettings: () => unawaited(_openSettings()),
-              onFilters: () => unawaited(_openFilters()),
-              onBatch: () => unawaited(_openBatch()),
-              onDashboard: () => unawaited(_openDashboard()),
-              filterActive: controller.filterActive,
-              activeFilterCount:
-                  controller.filter.folders.length +
-                  (controller.filter.favoritesOnly ? 1 : 0),
               indexing: widget.indexing,
               indexed: widget.indexed,
               total: widget.total,

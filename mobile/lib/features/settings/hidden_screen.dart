@@ -8,16 +8,19 @@ import '../../data/media/media_repository.dart';
 import '../../data/media/photo_manager_source.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/local_reels_ui.dart';
+import 'hidden_preview_screen.dart';
 
 class HiddenScreen extends StatefulWidget {
   const HiddenScreen({
     super.key,
     required this.mediaRepository,
     required this.photoSource,
+    this.muted = true,
   });
 
   final MediaRepository mediaRepository;
   final PhotoManagerSource photoSource;
+  final bool muted;
 
   @override
   State<HiddenScreen> createState() => _HiddenScreenState();
@@ -47,6 +50,18 @@ class _HiddenScreenState extends State<HiddenScreen> {
       context,
     ).showSnackBar(SnackBar(content: Text('Restored "${item.displayName}"')));
     _reload();
+  }
+
+  Future<void> _watch(MediaItem item) {
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => HiddenPreviewScreen(
+          item: item,
+          photoSource: widget.photoSource,
+          muted: widget.muted,
+        ),
+      ),
+    );
   }
 
   @override
@@ -140,6 +155,7 @@ class _HiddenScreenState extends State<HiddenScreen> {
                               _HiddenTile(
                                 item: items[i],
                                 photoSource: widget.photoSource,
+                                onWatch: () => unawaited(_watch(items[i])),
                                 onRestore: () => unawaited(_restore(items[i])),
                               ),
                               if (i != items.length - 1)
@@ -164,17 +180,20 @@ class _HiddenTile extends StatelessWidget {
   const _HiddenTile({
     required this.item,
     required this.photoSource,
+    required this.onWatch,
     required this.onRestore,
   });
 
   final MediaItem item;
   final PhotoManagerSource photoSource;
+  final VoidCallback onWatch;
   final VoidCallback onRestore;
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      onTap: onWatch,
       leading: _Thumb(item: item, photoSource: photoSource),
       title: Text(
         item.displayName,

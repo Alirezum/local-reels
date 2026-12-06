@@ -13,10 +13,18 @@ network request; the release Android manifest does not request `INTERNET`.
   unavailable only after a complete scan.
 - Full-screen vertical feed for videos and photos, muted autoplay, tap to pause,
   swipe to advance, and automatic skip of broken media.
-- Favorites and hide/restore, both persisted.
+- Favorites and hide/restore, both persisted. Hidden rows open a full-screen preview
+  so an item can be watched before it is restored.
+- Current/total playback time and a thin progress rail for the active video, in the
+  feed, batch, and hidden preview. Tap or drag the rail to seek; a paused video stays
+  paused at the new position.
+- Compact paused-only captions: the filename and album are hidden while a video plays
+  and appear at a smaller scale when it pauses. Photos keep their filename visible.
 - Feed filters: multi-select top-level folders (a selection includes all subfolders)
   and favorites-only. Filters persist across restarts, combine with discovery order,
-  and show a dedicated no-matches state with a clear action.
+  and show a dedicated no-matches state with a clear action. Feed filters, Daily batch,
+  and Watch dashboard are opened from Settings; the feed chrome no longer duplicates
+  those shortcuts.
 - Stable daily batch: pick 1-500 random items from the whole library or one top-level
   folder (subfolders included). Today's stored set persists across restarts and a
   previous day can be continued or replaced. The viewer shuffles the set for each
@@ -26,8 +34,6 @@ network request; the release Android manifest does not request `INTERNET`.
 - Weighted discovery (`1 / (1 + views + watchedMinutes / 5)`) and random order,
   with a fresh complete round after the last slide and no immediate repeat of the
   last item.
-- Current/total playback time and a thin progress bar for the active video, in both
-  the feed and the batch viewer.
 - On-device watch tracking: accrual only while a video is playing, flushes every
   5 seconds and on pause/background/page change, and views derived with a 30-second
   session gap.
@@ -76,19 +82,18 @@ flutter run -d <device-id>
 
 First launch asks for photo/video access, then lets you choose the whole library, an
 Android top-level folder (subfolders included), or an iOS album. The feed opens after
-the first index batch. Use the filter button in the feed for folder and favorites-only
-filters, the playlist button for Daily batch, and Settings → Watch for both Daily
-batch and the watch dashboard.
+the first index batch. Settings owns Feed filters, Daily batch, Watch dashboard, and
+Hidden items; the feed itself keeps order, Settings, sound, favorite, and hide.
 
 ## Build the APK
 
 ```bash
 cd mobile
 flutter build apk --release
-cp build/app/outputs/flutter-apk/app-release.apk ../dist/local-reels-0.5.0.apk
+cp build/app/outputs/flutter-apk/app-release.apk ../dist/local-reels-0.6.0.apk
 ```
 
-The produced APK is `com.localreel.local_reels` version `0.5.0+5`, minSdk 29, target 36.
+The produced APK is `com.localreel.local_reels` version `0.6.0+6`, minSdk 29, target 36.
 The Flutter template signs release builds with the debug keystore so the APK can be
 sideloaded. For distribution, configure a real release keystore in
 `android/app/build.gradle.kts` and never commit the keystore or passwords.
@@ -96,9 +101,9 @@ sideloaded. For distribution, configure a real release keystore in
 Install:
 
 ```bash
-adb install -r ../dist/local-reels-0.5.0.apk
-sha256sum ../dist/local-reels-0.5.0.apk
-# 9da3fa0c36189e78e0d6b4e2c4a2937f7e20456d2bb65956dd2bec83b04243ab
+adb install -r ../dist/local-reels-0.6.0.apk
+sha256sum ../dist/local-reels-0.6.0.apk
+# e67c3ad39b0692abf365ee6bfa161bf0d4a94ed6d6fcae8498a07e6f54326e25
 ```
 
 The first Android build may download Gradle, the Android Gradle Plugin, Kotlin, and
@@ -142,11 +147,12 @@ is an in-memory shuffled permutation of that stored set.
   manual permission/playback/filter/dashboard/batch checklists in
   `specs/003-native-reels-mvp/quickstart.md`,
   `specs/004-mobile-filters-dashboard/quickstart.md`,
-  `specs/005-mobile-daily-batch/quickstart.md`, and
-  `specs/006-mobile-playback-polish/quickstart.md` have not been executed here.
-- Widget tests for onboarding, playback controls, the batch feed itself, and the
-  hidden list were not written in this pass; their controller/repository behavior is
-  covered by the existing tests. The device integration test is not present.
+  `specs/005-mobile-daily-batch/quickstart.md`,
+  `specs/006-mobile-playback-polish/quickstart.md`, and
+  `specs/007-mobile-caption-controls/quickstart.md` have not been executed here.
+- Widget tests cover the seek math and hit area, paused-only caption visibility, feed
+  chrome, settings entry points, and hidden preview navigation. A device integration
+  test for real video seeking and playback is still not present.
 - iOS folder sources are intentionally not offered; the picker keeps albums.
 - The batch mirrors the web's daily set but is read-only: move-to-folder is not
   offered because the native app never moves, renames, or deletes user media.

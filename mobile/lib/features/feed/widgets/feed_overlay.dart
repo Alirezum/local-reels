@@ -6,6 +6,7 @@ import '../../../services/discovery/selection.dart';
 import '../../../services/playback/playback_progress.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/local_reels_ui.dart';
+import 'media_caption.dart';
 import 'playback_scrubber.dart';
 
 class FeedOverlay extends StatelessWidget {
@@ -19,12 +20,8 @@ class FeedOverlay extends StatelessWidget {
     required this.onHide,
     required this.onToggleOrder,
     required this.onSettings,
-    required this.onFilters,
-    required this.onBatch,
-    required this.onDashboard,
     required this.progress,
-    this.filterActive = false,
-    this.activeFilterCount = 0,
+    required this.onSeek,
     this.indexing = false,
     this.indexed = 0,
     this.total = 0,
@@ -39,12 +36,8 @@ class FeedOverlay extends StatelessWidget {
   final VoidCallback onHide;
   final VoidCallback onToggleOrder;
   final VoidCallback onSettings;
-  final VoidCallback onFilters;
-  final VoidCallback onBatch;
-  final VoidCallback onDashboard;
   final ValueListenable<PlaybackProgress?> progress;
-  final bool filterActive;
-  final int activeFilterCount;
+  final ValueChanged<Duration> onSeek;
   final bool indexing;
   final int indexed;
   final int total;
@@ -76,12 +69,6 @@ class FeedOverlay extends StatelessWidget {
                         onTap: onToggleOrder,
                       ),
                       const SizedBox(width: 8),
-                      _FilterButton(
-                        active: filterActive,
-                        count: activeFilterCount,
-                        onTap: onFilters,
-                      ),
-                      const SizedBox(width: 8),
                       CircleIconButton(
                         icon: Icons.settings_outlined,
                         semanticLabel: 'Settings',
@@ -111,20 +98,6 @@ class FeedOverlay extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircleAction(
-                  icon: Icons.movie_filter_outlined,
-                  label: 'Batch',
-                  semanticLabel: 'Daily batch',
-                  onTap: onBatch,
-                ),
-                const SizedBox(height: 14),
-                CircleAction(
-                  icon: Icons.insights_outlined,
-                  label: 'Watch',
-                  semanticLabel: 'Watch dashboard',
-                  onTap: onDashboard,
-                ),
-                const SizedBox(height: 14),
                 CircleAction(
                   icon: muted
                       ? Icons.volume_off_rounded
@@ -179,25 +152,9 @@ class FeedOverlay extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  item.displayName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.displaySmall
-                      ?.copyWith(fontSize: 30, height: 1.08),
-                ),
-                if (item.albumPath.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Album: ${item.albumPath}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: AppColors.textSecondary),
-                  ),
-                ],
+                MediaTitle(item: item, progress: progress),
                 const SizedBox(height: 16),
-                PlaybackScrubber(progress: progress),
+                PlaybackScrubber(progress: progress, onSeek: onSeek),
               ],
             ),
           ),
@@ -278,57 +235,6 @@ class _IndexChip extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _FilterButton extends StatelessWidget {
-  const _FilterButton({
-    required this.active,
-    required this.count,
-    required this.onTap,
-  });
-
-  final bool active;
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = active ? 'Filters active: $count' : 'Filters';
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        CircleIconButton(
-          icon: active ? Icons.filter_alt : Icons.filter_alt_outlined,
-          semanticLabel: label,
-          onTap: onTap,
-          active: active,
-        ),
-        if (active)
-          Positioned(
-            top: -3,
-            right: -3,
-            child: Container(
-              constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-              padding: const EdgeInsets.symmetric(horizontal: 5),
-              decoration: BoxDecoration(
-                color: AppColors.gold,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.canvas, width: 2),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                '$count',
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.canvas,
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

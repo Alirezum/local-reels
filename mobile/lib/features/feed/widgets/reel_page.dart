@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -20,6 +21,7 @@ class ReelPage extends StatefulWidget {
     required this.onPlayingChanged,
     required this.onError,
     this.progress,
+    this.seekRequests,
   });
 
   final MediaItem item;
@@ -34,6 +36,10 @@ class ReelPage extends StatefulWidget {
   /// it; [null] means there is nothing meaningful to display.
   final ValueNotifier<PlaybackProgress?>? progress;
 
+  /// Optional seek command channel owned by the screen. The active page
+  /// consumes a non-null target and clears the notifier afterwards.
+  final ValueNotifier<Duration?>? seekRequests;
+
   @override
   State<ReelPage> createState() => _ReelPageState();
 }
@@ -47,10 +53,13 @@ class _ReelPageState extends State<ReelPage> {
   bool _userPaused = false;
   bool _reduceMotion = false;
   bool _lastIsPlaying = false;
+  bool _seeking = false;
+  Duration? _pendingSeek;
 
   @override
   void initState() {
     super.initState();
+    widget.seekRequests?.addListener(_onSeekRequested);
     _thumbFuture = _loadThumb();
     if (widget.item.isVideo) {
       _initVideo();
@@ -73,6 +82,10 @@ class _ReelPageState extends State<ReelPage> {
   @override
   void didUpdateWidget(covariant ReelPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.seekRequests != widget.seekRequests) {
+      oldWidget.seekRequests?.removeListener(_onSeekRequested);
+      widget.seekRequests?.addListener(_onSeekRequested);
+    }
     if (oldWidget.item.assetId != widget.item.assetId) {
       if (widget.active) {
         widget.progress?.value = null;
@@ -237,6 +250,66 @@ class _ReelPageState extends State<ReelPage> {
     _publishProgress();
   }
 
+  void _onSeekRequested() {
+    final notifier = widget.seekRequests;
+    final target = notifier?.value;
+    if (notifier == null || target == null || !widget.active) {
+      return;
+    }
+    notifier.value = null;
+    final video = _video;
+    if (video == null || !video.value.isInitialized || video.value.hasError) {
+      return;
+    }
+    final duration = video.value.duration;
+    if (duration <= Duration.zero) {
+      return;
+    }
+    final clamped = Duration(
+      milliseconds: target.inMilliseconds.clamp(0, duration.inMilliseconds),
+    );
+    _pendingSeek = clamped;
+    if (!_seeking) {
+      unawaited(_drainSeeks());
+    }
+  }
+
+  Future<void> _drainSeeks() async {
+    _seeking = true;
+    try {
+      while (_pendingSeek != null && mounted) {
+        final target = _pendingSeek!;
+        _pendingSeek = null;
+        final video = _video;
+        if (video == null ||
+            !video.value.isInitialized ||
+            video.value.hasError) {
+          continue;
+        }
+        final wasPlaying = video.value.isPlaying;
+        try {
+          await video.seekTo(target);
+        } catch (_) {
+          return;
+        }
+        if (!mounted || video != _video) {
+          return;
+        }
+        if (!wasPlaying && video.value.isPlaying) {
+          await video.pause();
+        }
+      }
+    } finally {
+      _seeking = false;
+      if (!mounted) {
+        _pendingSeek = null;
+      }
+    }
+    if (mounted) {
+      _publishProgress();
+    }
+  }
+
   void _report(bool playing) {
     if (_errorReported) {
       return;
@@ -270,6 +343,7 @@ class _ReelPageState extends State<ReelPage> {
 
   @override
   void dispose() {
+    widget.seekRequests?.removeListener(_onSeekRequested);
     _disposeVideo();
     super.dispose();
   }

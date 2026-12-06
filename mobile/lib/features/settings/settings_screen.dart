@@ -280,6 +280,7 @@ class SettingsScreen extends StatelessWidget {
         builder: (_) => HiddenScreen(
           mediaRepository: mediaRepository,
           photoSource: photoSource,
+          muted: controller.muted,
         ),
       ),
     );

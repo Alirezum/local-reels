@@ -91,11 +91,17 @@ void main() {
   });
 
   group('PlaybackScrubber', () {
-    Future<void> pump(WidgetTester tester, ValueNotifier<PlaybackProgress?> p) {
+    Future<void> pump(
+      WidgetTester tester,
+      ValueNotifier<PlaybackProgress?> p, {
+      ValueChanged<Duration>? onSeek,
+    }) {
       return tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.dark(),
-          home: Scaffold(body: PlaybackScrubber(progress: p)),
+          home: Scaffold(
+            body: PlaybackScrubber(progress: p, onSeek: onSeek),
+          ),
         ),
       );
     }
@@ -132,6 +138,94 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('playback-scrubber')), findsNothing);
       handle.dispose();
+    });
+
+    testWidgets('tap seeks to the touched fraction', (tester) async {
+      final seeks = <Duration>[];
+      final progress = ValueNotifier<PlaybackProgress?>(
+        const PlaybackProgress(
+          position: Duration.zero,
+          duration: Duration(minutes: 1),
+          playing: true,
+        ),
+      );
+      addTearDown(progress.dispose);
+      await pump(tester, progress, onSeek: seeks.add);
+
+      final surface = find.byKey(const Key('playback-seek-surface'));
+      expect(surface, findsOneWidget);
+      final rect = tester.getRect(surface);
+      await tester.tapAt(Offset(rect.left + rect.width / 2, rect.center.dy));
+      await tester.pump();
+
+      expect(seeks, isNotEmpty);
+      expect(seeks.last.inMilliseconds, closeTo(30000, 1000));
+    });
+
+    testWidgets('drag seeks to the released fraction', (tester) async {
+      final seeks = <Duration>[];
+      final progress = ValueNotifier<PlaybackProgress?>(
+        const PlaybackProgress(
+          position: Duration.zero,
+          duration: Duration(minutes: 1),
+          playing: true,
+        ),
+      );
+      addTearDown(progress.dispose);
+      await pump(tester, progress, onSeek: seeks.add);
+
+      final rect = tester.getRect(
+        find.byKey(const Key('playback-seek-surface')),
+      );
+      await tester.dragFrom(
+        Offset(rect.left + rect.width * 0.25, rect.center.dy),
+        Offset(rect.width * 0.5, 0),
+      );
+      await tester.pump();
+
+      expect(seeks, isNotEmpty);
+      expect(seeks.last.inMilliseconds, closeTo(45000, 1000));
+    });
+
+    testWidgets('seek works while paused and clamps at the end', (
+      tester,
+    ) async {
+      final seeks = <Duration>[];
+      final progress = ValueNotifier<PlaybackProgress?>(
+        const PlaybackProgress(
+          position: Duration(seconds: 12),
+          duration: Duration(seconds: 60),
+          playing: false,
+        ),
+      );
+      addTearDown(progress.dispose);
+      await pump(tester, progress, onSeek: seeks.add);
+
+      final rect = tester.getRect(
+        find.byKey(const Key('playback-seek-surface')),
+      );
+      await tester.tapAt(Offset(rect.right - 1, rect.center.dy));
+      await tester.pump();
+
+      expect(seeks.last.inMilliseconds, greaterThanOrEqualTo(59000));
+      expect(seeks.last.inMilliseconds, lessThanOrEqualTo(60000));
+    });
+
+    testWidgets('keeps a 44dp touch surface around the rail', (tester) async {
+      final progress = ValueNotifier<PlaybackProgress?>(
+        const PlaybackProgress(
+          position: Duration.zero,
+          duration: Duration(minutes: 1),
+          playing: true,
+        ),
+      );
+      addTearDown(progress.dispose);
+      await pump(tester, progress, onSeek: (_) {});
+
+      final rect = tester.getRect(
+        find.byKey(const Key('playback-seek-surface')),
+      );
+      expect(rect.height, greaterThanOrEqualTo(44));
     });
   });
 }

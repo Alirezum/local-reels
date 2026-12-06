@@ -17,6 +17,7 @@ import '../../services/watch/watch_tracker.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/local_reels_ui.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../feed/widgets/media_caption.dart';
 import '../feed/widgets/playback_scrubber.dart';
 import '../feed/widgets/reel_page.dart';
 import '../feed/widgets/round_advance_page.dart';
@@ -57,6 +58,7 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
   late PageController _pageController;
   final ValueNotifier<PlaybackProgress?> _progress =
       ValueNotifier<PlaybackProgress?>(null);
+  final ValueNotifier<Duration?> _seekRequests = ValueNotifier<Duration?>(null);
   Timer? _tickTimer;
   bool _appActive = true;
   bool _atPassGate = false;
@@ -112,6 +114,7 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
       final page = _pageController.page?.round() ?? 0;
       if (page != _controller.index) {
         _progress.value = null;
+        _seekRequests.value = null;
         _atPassGate = false;
         _jumpToCurrent();
       }
@@ -133,6 +136,7 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
 
   void _onPageChanged(int index) {
     _progress.value = null;
+    _seekRequests.value = null;
     unawaited(_tracker.pause());
     final gate = index >= _controller.items.length;
     if (gate) {
@@ -208,6 +212,7 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
     }
     unawaited(_tracker.pause());
     _progress.dispose();
+    _seekRequests.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -295,6 +300,7 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
                 muted: controller.muted,
                 photoSource: widget.photoSource,
                 progress: _progress,
+                seekRequests: _seekRequests,
                 onPlayingChanged: _onPlayingChanged,
                 onError: _onItemError,
               );
@@ -334,6 +340,7 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
                   item: item,
                   positionLabel: controller.positionLabel,
                   progress: _progress,
+                  onSeek: (target) => _seekRequests.value = target,
                   onNewSet: controller.openSetup,
                   onNext: () {
                     final reduceMotion = MediaQuery.of(context)
@@ -1065,6 +1072,7 @@ class _BatchCaption extends StatelessWidget {
     required this.item,
     required this.positionLabel,
     required this.progress,
+    required this.onSeek,
     required this.onNewSet,
     required this.onNext,
   });
@@ -1072,12 +1080,12 @@ class _BatchCaption extends StatelessWidget {
   final MediaItem item;
   final String positionLabel;
   final ValueListenable<PlaybackProgress?> progress;
+  final ValueChanged<Duration> onSeek;
   final VoidCallback onNewSet;
   final VoidCallback onNext;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final parts = <String>[item.mediaType.label.toUpperCase()];
     if (item.isVideo && item.durationMs > 0) {
       final minutes = item.duration.inMinutes;
@@ -1105,28 +1113,9 @@ class _BatchCaption extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          item.displayName,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.displaySmall?.copyWith(
-            fontSize: 30,
-            height: 1.08,
-          ),
-        ),
-        if (item.albumPath.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text(
-            'Album: ${item.albumPath}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
+        MediaTitle(item: item, progress: progress),
         const SizedBox(height: 16),
-        PlaybackScrubber(progress: progress),
+        PlaybackScrubber(progress: progress, onSeek: onSeek),
         const SizedBox(height: 18),
         Row(
           children: [

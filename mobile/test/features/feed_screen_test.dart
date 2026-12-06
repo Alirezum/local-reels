@@ -149,4 +149,59 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('feed chrome leaves filters, batch, and dashboard to settings', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = (await tester.runAsync<FeedController>(() async {
+      await media.upsertAll([_photo('a'), _photo('b')]);
+      final created = FeedController(
+        source: MediaSource.library(permissionScope: PermissionScope.full),
+        mediaRepository: media,
+        watchRepository: watch,
+        settings: settings,
+        order: FeedOrder.weighted,
+        muted: true,
+        random: Random(4),
+      );
+      await created.load();
+      return created;
+    }))!;
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: FeedScreen(
+          controller: controller,
+          mediaRepository: media,
+          watchRepository: watch,
+          batchRepository: batches,
+          photoSource: _TestPhotoSource(),
+          onChangeSource: () {},
+          onRescan: null,
+          clock: clock,
+        ),
+      ),
+    );
+    await tester.pump();
+    final semantics = tester.ensureSemantics();
+
+    expect(find.bySemanticsLabel('Filters'), findsNothing);
+    expect(find.bySemanticsLabel('Filters active: 1'), findsNothing);
+    expect(find.bySemanticsLabel('Daily batch'), findsNothing);
+    expect(find.bySemanticsLabel('Watch dashboard'), findsNothing);
+    expect(find.bySemanticsLabel('Settings'), findsOneWidget);
+    expect(find.bySemanticsLabel('Unmute videos'), findsOneWidget);
+    expect(find.bySemanticsLabel('Add to favorites'), findsOneWidget);
+    expect(find.bySemanticsLabel('Hide this item'), findsOneWidget);
+
+    semantics.dispose();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
