@@ -48,6 +48,13 @@ network request; the release Android manifest does not request `INTERNET`.
   progress, rose for favorites and destructive actions. Controls keep 44dp targets,
   text scales with the system setting, and reduced-motion preferences are honored.
   All assets and icons are local; no network-loaded fonts or images.
+- A custom launcher icon: an amber film reel with six windows and a linen play
+  triangle on a near-black ground. The Android set includes legacy, round, and
+  adaptive resources; the full iOS app-icon set is generated too. Regenerate with
+  `dart run tool/generate_app_icons.dart`.
+- A deliberate exit: the first system Back press shows "Press back again to exit"
+  and keeps the app open; a second press within two seconds closes it. Pushed
+  screens, dialogs, and bottom sheets still close with a single Back.
 
 The desktop web app, backend, and HTTP API are untouched.
 
@@ -62,7 +69,7 @@ The desktop web app, backend, and HTTP API are untouched.
 ```bash
 cd mobile
 flutter pub get
-dart format --output=none --set-exit-if-changed lib test
+dart format --output=none --set-exit-if-changed lib test tool
 flutter analyze
 flutter test
 ```
@@ -70,8 +77,8 @@ flutter test
 `flutter test` runs the discovery contract vectors, round rules, watch
 accrual/flush/session boundaries, SQLite repositories and schema migration, indexing,
 feed and batch controllers, folder matching, filter persistence, dashboard aggregation,
-playback progress formatting, round/pass advance UI, and dashboard/filter/batch widget
-behavior.
+playback progress formatting, round/pass advance UI, the two-press exit guard, the
+launcher icon sizes/manifest references, and dashboard/filter/batch widget behavior.
 
 ## Run on a device
 
@@ -90,10 +97,10 @@ Hidden items; the feed itself keeps order, Settings, sound, favorite, and hide.
 ```bash
 cd mobile
 flutter build apk --release
-cp build/app/outputs/flutter-apk/app-release.apk ../dist/local-reels-0.6.0.apk
+cp build/app/outputs/flutter-apk/app-release.apk ../dist/local-reels-0.7.0.apk
 ```
 
-The produced APK is `com.localreel.local_reels` version `0.6.0+6`, minSdk 29, target 36.
+The produced APK is `com.localreel.local_reels` version `0.7.0+7`, minSdk 29, target 36.
 The Flutter template signs release builds with the debug keystore so the APK can be
 sideloaded. For distribution, configure a real release keystore in
 `android/app/build.gradle.kts` and never commit the keystore or passwords.
@@ -101,9 +108,9 @@ sideloaded. For distribution, configure a real release keystore in
 Install:
 
 ```bash
-adb install -r ../dist/local-reels-0.6.0.apk
-sha256sum ../dist/local-reels-0.6.0.apk
-# e67c3ad39b0692abf365ee6bfa161bf0d4a94ed6d6fcae8498a07e6f54326e25
+adb install -r ../dist/local-reels-0.7.0.apk
+sha256sum ../dist/local-reels-0.7.0.apk
+# 7836bcee9119bbfb39f48b64c712304135ced3b809e1c93bfff8e41ffd44c060
 ```
 
 The first Android build may download Gradle, the Android Gradle Plugin, Kotlin, and
@@ -148,11 +155,14 @@ is an in-memory shuffled permutation of that stored set.
   `specs/003-native-reels-mvp/quickstart.md`,
   `specs/004-mobile-filters-dashboard/quickstart.md`,
   `specs/005-mobile-daily-batch/quickstart.md`,
-  `specs/006-mobile-playback-polish/quickstart.md`, and
-  `specs/007-mobile-caption-controls/quickstart.md` have not been executed here.
+  `specs/006-mobile-playback-polish/quickstart.md`,
+  `specs/007-mobile-caption-controls/quickstart.md`, and
+  `specs/008-mobile-icon-exit-guard/quickstart.md` have not been executed here.
 - Widget tests cover the seek math and hit area, paused-only caption visibility, feed
-  chrome, settings entry points, and hidden preview navigation. A device integration
-  test for real video seeking and playback is still not present.
+  chrome, settings entry points, hidden preview navigation, the two-press exit guard,
+  and the launcher icon sizes/manifest references. A device integration test for real
+  video seeking, adaptive launcher masks, and the hardware Back button is still not
+  present.
 - iOS folder sources are intentionally not offered; the picker keeps albums.
 - The batch mirrors the web's daily set but is read-only: move-to-folder is not
   offered because the native app never moves, renames, or deletes user media.
@@ -180,7 +190,9 @@ lib/
   features/dashboard/          controller, screen, stat cards and charts
   features/settings/           settings and hidden-items screens
   theme/                       palette and Material theme
+  widgets/                     shared chrome and the two-press exit guard
+tool/                          dependency-free launcher icon generator
 test/                          contract, tracker, repository, migration, controller,
-                               and widget tests
-android/ ios/                  platform shells
+                               widget, and icon-asset tests
+android/ ios/                  platform shells and generated launcher icons
 ```

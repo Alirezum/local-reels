@@ -16,6 +16,7 @@ import 'features/feed/feed_controller.dart';
 import 'features/feed/feed_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'theme/app_theme.dart';
+import 'widgets/exit_guard.dart';
 import 'widgets/local_reels_ui.dart';
 
 class LocalReelsApp extends StatefulWidget {
@@ -305,7 +306,7 @@ class _LocalReelsAppState extends State<LocalReelsApp> {
       title: AppInfo.name,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
-      home: _buildHome(),
+      home: ExitGuard(child: _buildHome()),
     );
   }
 
