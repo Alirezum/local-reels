@@ -38,8 +38,16 @@ class FeedFilter {
 
 /// One selectable top-level folder with its eligible item count.
 class FolderOption {
-  const FolderOption({required this.name, required this.count});
+  const FolderOption({
+    required this.name,
+    required this.count,
+    this.includesSubfolders = false,
+  });
 
   final String name;
   final int count;
+
+  /// True only when at least one eligible item lives in a nested descendant
+  /// folder below this top-level folder.
+  final bool includesSubfolders;
 }

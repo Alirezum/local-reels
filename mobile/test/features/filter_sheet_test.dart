@@ -49,6 +49,8 @@ void main() {
       _item('a', 'DCIM/Camera'),
       _item('b', 'DCIM/Screenshots'),
       _item('c', 'Pictures/Screenshots'),
+      _item('d', 'Flat'),
+      _item('e', ''),
     ]);
     controller = FeedController(
       source: MediaSource.library(permissionScope: PermissionScope.full),
@@ -87,8 +89,10 @@ void main() {
   ) async {
     await pumpSheet(tester);
 
-    expect(find.text('2 items  ·  includes subfolders'), findsWidgets);
+    expect(find.text('2 items  ·  includes subfolders'), findsOneWidget);
     expect(find.text('1 item  ·  includes subfolders'), findsOneWidget);
+    expect(find.text('1 item'), findsNWidgets(2));
+    expect(find.text('Root folder'), findsOneWidget);
 
     await tester.tap(find.text('DCIM'));
     await tester.pump();

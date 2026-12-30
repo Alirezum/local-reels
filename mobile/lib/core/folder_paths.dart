@@ -41,3 +41,9 @@ bool matchesFolder(String albumPath, String folder) {
   }
   return normalizedPath.startsWith('$normalizedFolder/');
 }
+
+/// True when a normalized album path contains a folder below its top-level
+/// segment (for example `DCIM/Camera`). Root and flat paths are false.
+bool hasNestedSegments(String albumPath) {
+  return normalizeAlbumPath(albumPath).contains('/');
+}

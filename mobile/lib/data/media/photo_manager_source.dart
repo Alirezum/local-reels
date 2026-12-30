@@ -17,6 +17,7 @@ class MediaAlbum {
     required this.count,
     required this.isAll,
     this.isFolder = false,
+    this.includesSubfolders = false,
   });
 
   final String id;
@@ -27,6 +28,9 @@ class MediaAlbum {
   /// True when this entry aggregates Android media-store buckets beneath one
   /// top-level folder. Album entries on iOS keep this false.
   final bool isFolder;
+
+  /// True only when an Android folder group includes a nested bucket.
+  final bool includesSubfolders;
 }
 
 class LibraryAsset {
@@ -210,6 +214,7 @@ class PhotoManagerSource {
             count: group.count,
             isAll: false,
             isFolder: true,
+            includesSubfolders: group.includesSubfolders,
           ),
         );
       }

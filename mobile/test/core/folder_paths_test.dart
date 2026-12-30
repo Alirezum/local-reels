@@ -31,6 +31,17 @@ void main() {
     });
   });
 
+  group('hasNestedSegments', () {
+    test('detects paths below the top-level folder only', () {
+      expect(hasNestedSegments('DCIM/Camera'), isTrue);
+      expect(hasNestedSegments(r'Pictures\Screenshots'), isTrue);
+      expect(hasNestedSegments('/DCIM//Camera/'), isTrue);
+      expect(hasNestedSegments('DCIM'), isFalse);
+      expect(hasNestedSegments(''), isFalse);
+      expect(hasNestedSegments('/'), isFalse);
+    });
+  });
+
   group('matchesFolder', () {
     test('includes nested subfolders', () {
       expect(matchesFolder('DCIM/Camera/a.mp4', 'DCIM'), isTrue);

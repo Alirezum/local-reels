@@ -14,7 +14,19 @@ void main() {
       expect(groups.map((group) => group.name), ['DCIM', 'Pictures']);
       expect(groups.first.count, 6);
       expect(groups.first.bucketIds, ['b1', 'b2', 'b4']);
+      expect(groups.first.includesSubfolders, isTrue);
       expect(groups.last.count, 4);
+      expect(groups.last.includesSubfolders, isTrue);
+    });
+
+    test('flat and root groups do not claim subfolders', () {
+      final groups = groupFolderBuckets(const [
+        FolderBucket(id: 'flat', path: 'Download', count: 2),
+        FolderBucket(id: 'root', path: '', count: 1),
+      ]);
+
+      expect(groups.map((group) => group.name), ['Download', '(root)']);
+      expect(groups.every((group) => !group.includesSubfolders), isTrue);
     });
 
     test('normalizes separators and puts root last', () {
@@ -26,7 +38,9 @@ void main() {
 
       expect(groups.map((group) => group.name), ['DCIM', 'Pictures', '(root)']);
       expect(groups.first.count, 3);
+      expect(groups.first.includesSubfolders, isTrue);
       expect(groups.last.count, 1);
+      expect(groups.last.includesSubfolders, isFalse);
     });
 
     test('drops empty buckets and is deterministic', () {
@@ -39,6 +53,7 @@ void main() {
       expect(groups, hasLength(2));
       expect(groups.map((group) => group.name), ['a', 'b']);
       expect(groups.first.bucketIds, ['c']);
+      expect(groups.every((group) => !group.includesSubfolders), isTrue);
     });
   });
 

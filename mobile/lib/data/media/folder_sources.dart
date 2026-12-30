@@ -21,11 +21,15 @@ class FolderGroup {
     required this.name,
     required this.bucketIds,
     required this.count,
+    this.includesSubfolders = false,
   });
 
   final String name;
   final List<String> bucketIds;
   final int count;
+
+  /// True when at least one aggregated bucket sits below a nested path.
+  final bool includesSubfolders;
 }
 
 /// Groups flat media-store buckets into top-level folders.
@@ -48,6 +52,9 @@ List<FolderGroup> groupFolderBuckets(Iterable<FolderBucket> buckets) {
         name: entry.key,
         bucketIds: [for (final bucket in entry.value) bucket.id]..sort(),
         count: entry.value.fold(0, (sum, bucket) => sum + bucket.count),
+        includesSubfolders: entry.value.any(
+          (bucket) => hasNestedSegments(bucket.path),
+        ),
       ),
   ];
   groups.sort((a, b) {

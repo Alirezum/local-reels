@@ -158,7 +158,11 @@ class FilterSheet extends StatelessWidget {
                               ),
                               title: Text(label),
                               subtitle: Text(
-                                '${option.count} ${option.count == 1 ? 'item' : 'items'}  ·  includes subfolders',
+                                [
+                                  '${option.count} ${option.count == 1 ? 'item' : 'items'}',
+                                  if (option.includesSubfolders)
+                                    'includes subfolders',
+                                ].join('  ·  '),
                                 style: const TextStyle(
                                   color: AppColors.textSecondary,
                                 ),

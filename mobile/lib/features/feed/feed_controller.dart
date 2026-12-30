@@ -41,10 +41,13 @@ class FeedController extends ChangeNotifier {
   FeedFilter _filter;
   List<MediaItem> _eligible = const [];
   Map<String, int> _folderCounts = const {};
+  Set<String> _foldersWithSubfolders = const {};
   bool _filteredEmpty = false;
   bool _loading = true;
   String? _error;
   int _roundId = 0;
+  int _loadVersion = 0;
+  Future<void> _filterQueue = Future<void>.value();
   String? _lastShownId;
   bool _disposed = false;
 
@@ -80,21 +83,34 @@ class FeedController extends ChangeNotifier {
       });
     return [
       for (final entry in entries)
-        FolderOption(name: entry.key, count: entry.value),
+        FolderOption(
+          name: entry.key,
+          count: entry.value,
+          includesSubfolders: _foldersWithSubfolders.contains(entry.key),
+        ),
     ];
+  }
+
+  bool _isCurrentLoad(int version) {
+    return !_disposed && version == _loadVersion;
   }
 
   Future<void> load({
     bool preserveCurrent = false,
     bool pruneFilters = false,
   }) async {
+    final version = ++_loadVersion;
     _loading = true;
     _error = null;
     _safeNotify();
     try {
       final eligible = await mediaRepository.eligible(source.platformId);
+      if (!_isCurrentLoad(version)) {
+        return;
+      }
       _eligible = eligible;
       _folderCounts = _countFolders(eligible);
+      _foldersWithSubfolders = _nestedFolders(eligible);
 
       if (eligible.isEmpty) {
         _filteredEmpty = false;
@@ -106,7 +122,10 @@ class FeedController extends ChangeNotifier {
       }
 
       if (pruneFilters) {
-        await _pruneFilter(eligible);
+        final applied = await _pruneFilter(eligible, version);
+        if (!applied || !_isCurrentLoad(version)) {
+          return;
+        }
       }
 
       final matching = eligible.where(_filter.matches).toList();
@@ -120,6 +139,9 @@ class FeedController extends ChangeNotifier {
       }
 
       final stats = await watchRepository.statsByAsset();
+      if (!_isCurrentLoad(version)) {
+        return;
+      }
       final selectionItems = matching.map((item) {
         final itemStats = stats[item.assetId] ?? WatchStats.zero;
         return SelectionItem(
@@ -159,6 +181,9 @@ class FeedController extends ChangeNotifier {
       _loading = false;
       _safeNotify();
     } catch (error) {
+      if (!_isCurrentLoad(version)) {
+        return;
+      }
       _error = error.toString();
       _loading = false;
       _safeNotify();
@@ -174,21 +199,36 @@ class FeedController extends ChangeNotifier {
     return counts;
   }
 
+  Set<String> _nestedFolders(List<MediaItem> items) {
+    final folders = <String>{};
+    for (final item in items) {
+      if (hasNestedSegments(item.albumPath)) {
+        folders.add(folderOf(item.albumPath));
+      }
+    }
+    return folders;
+  }
+
   /// Drops saved folders that no longer exist in the eligible set.
   ///
   /// Only call this after a complete index run. Loading a partial first batch
   /// must not prune saved folders that simply have not been scanned yet.
-  Future<void> _pruneFilter(List<MediaItem> eligible) async {
+  Future<bool> _pruneFilter(List<MediaItem> eligible, int version) async {
     if (_filter.folders.isEmpty) {
-      return;
+      return true;
     }
     final available = _countFolders(eligible).keys.toSet();
     final pruned = _filter.folders.where(available.contains).toSet();
     if (pruned.length == _filter.folders.length) {
-      return;
+      return true;
     }
-    _filter = _filter.copyWith(folders: pruned);
-    await settings.saveFilter(_filter);
+    final next = _filter.copyWith(folders: pruned);
+    await settings.saveFilter(next);
+    if (!_isCurrentLoad(version)) {
+      return false;
+    }
+    _filter = next;
+    return true;
   }
 
   /// Advances one page. At the end of a round, builds a new one without making
@@ -248,33 +288,50 @@ class FeedController extends ChangeNotifier {
     _safeNotify();
   }
 
-  Future<void> toggleFolder(String folder) async {
+  Future<void> toggleFolder(String folder) {
     final next = Set<String>.from(_filter.folders);
     if (!next.remove(folder)) {
       next.add(folder);
     }
-    await _applyFilter(_filter.copyWith(folders: next));
+    return _enqueueFilter(_filter.copyWith(folders: next));
   }
 
-  Future<void> setFavoritesOnly(bool value) async {
+  Future<void> setFavoritesOnly(bool value) {
     if (_filter.favoritesOnly == value) {
-      return;
+      return Future<void>.value();
     }
-    await _applyFilter(_filter.copyWith(favoritesOnly: value));
+    return _enqueueFilter(_filter.copyWith(favoritesOnly: value));
   }
 
-  Future<void> clearFilters() async {
+  Future<void> clearFilters() {
     if (!_filter.isActive) {
-      return;
+      return Future<void>.value();
     }
-    await _applyFilter(FeedFilter.none);
+    return _enqueueFilter(FeedFilter.none);
   }
 
-  Future<void> _applyFilter(FeedFilter next) async {
+  Future<void> _enqueueFilter(FeedFilter next) {
     _filter = next;
+    _loadVersion++;
     _safeNotify();
-    await settings.saveFilter(next);
-    await load(preserveCurrent: true);
+    final task = _filterQueue.then((_) async {
+      try {
+        await settings.saveFilter(next);
+        if (_disposed) {
+          return;
+        }
+        await load(preserveCurrent: true);
+      } catch (error) {
+        if (_disposed) {
+          return;
+        }
+        _error = error.toString();
+        _loading = false;
+        _safeNotify();
+      }
+    });
+    _filterQueue = task;
+    return task;
   }
 
   Future<void> hideActive() async {

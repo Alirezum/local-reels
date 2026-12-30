@@ -566,9 +566,11 @@ class _AlbumTile extends StatelessWidget {
       ),
       title: Text(album.name),
       subtitle: Text(
-        album.isFolder
-            ? 'Folder + subfolders  ·  ${album.count} ${album.count == 1 ? 'item' : 'items'}'
-            : '${album.count} ${album.count == 1 ? 'item' : 'items'}',
+        [
+          if (album.isFolder)
+            album.includesSubfolders ? 'Folder + subfolders' : 'Folder',
+          '${album.count} ${album.count == 1 ? 'item' : 'items'}',
+        ].join('  ·  '),
         style: const TextStyle(color: AppColors.textSecondary),
       ),
       trailing: const Icon(

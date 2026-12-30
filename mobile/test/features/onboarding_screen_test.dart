@@ -113,6 +113,42 @@ void main() {
     );
   });
 
+  testWidgets('folder rows only mention subfolders when nested', (
+    tester,
+  ) async {
+    final source = _FakePhotoSource(
+      permission: PermissionScope.full,
+      albumsToReturn: const [
+        MediaAlbum(
+          id: 'DCIM',
+          name: 'DCIM',
+          count: 3,
+          isAll: false,
+          isFolder: true,
+          includesSubfolders: true,
+        ),
+        MediaAlbum(
+          id: 'Download',
+          name: 'Download',
+          count: 1,
+          isAll: false,
+          isFolder: true,
+          includesSubfolders: false,
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: OnboardingScreen(photoSource: source, onSourceSelected: (_) {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Folder + subfolders  ·  3 items'), findsOneWidget);
+    expect(find.text('Folder  ·  1 item'), findsOneWidget);
+  });
+
   testWidgets('permission gate resumes and reports granted access', (
     tester,
   ) async {
