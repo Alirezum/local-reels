@@ -28,6 +28,7 @@ class HiddenScreen extends StatefulWidget {
 
 class _HiddenScreenState extends State<HiddenScreen> {
   late Future<List<MediaItem>> _future;
+  final Set<String> _restoring = <String>{};
 
   @override
   void initState() {
@@ -42,14 +43,33 @@ class _HiddenScreenState extends State<HiddenScreen> {
   }
 
   Future<void> _restore(MediaItem item) async {
-    await widget.mediaRepository.setHidden(item.assetId, false);
-    if (!mounted) {
+    if (_restoring.contains(item.assetId)) {
       return;
     }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('Restored "${item.displayName}"')));
-    _reload();
+    setState(() => _restoring.add(item.assetId));
+    try {
+      await widget.mediaRepository.setHidden(item.assetId, false);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Restored "${item.displayName}"')));
+      _reload();
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not restore "${item.displayName}": $error'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _restoring.remove(item.assetId));
+      }
+    }
   }
 
   Future<void> _watch(MediaItem item) {
@@ -155,6 +175,9 @@ class _HiddenScreenState extends State<HiddenScreen> {
                               _HiddenTile(
                                 item: items[i],
                                 photoSource: widget.photoSource,
+                                restoring: _restoring.contains(
+                                  items[i].assetId,
+                                ),
                                 onWatch: () => unawaited(_watch(items[i])),
                                 onRestore: () => unawaited(_restore(items[i])),
                               ),
@@ -180,12 +203,14 @@ class _HiddenTile extends StatelessWidget {
   const _HiddenTile({
     required this.item,
     required this.photoSource,
+    required this.restoring,
     required this.onWatch,
     required this.onRestore,
   });
 
   final MediaItem item;
   final PhotoManagerSource photoSource;
+  final bool restoring;
   final VoidCallback onWatch;
   final VoidCallback onRestore;
 
@@ -206,18 +231,52 @@ class _HiddenTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       ),
       trailing: TextButton(
-        onPressed: onRestore,
+        onPressed: restoring ? null : onRestore,
         child: const Text('Restore', style: TextStyle(color: AppColors.gold)),
       ),
     );
   }
 }
 
-class _Thumb extends StatelessWidget {
+class _Thumb extends StatefulWidget {
   const _Thumb({required this.item, required this.photoSource});
 
   final MediaItem item;
   final PhotoManagerSource photoSource;
+
+  @override
+  State<_Thumb> createState() => _ThumbState();
+}
+
+class _ThumbState extends State<_Thumb> {
+  late Future<Uint8List?> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _Thumb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.assetId != widget.item.assetId ||
+        oldWidget.photoSource != widget.photoSource) {
+      _future = _load();
+    }
+  }
+
+  Future<Uint8List?> _load() async {
+    try {
+      return await widget.photoSource.thumbnailFor(
+        widget.item.assetId,
+        width: 160,
+        height: 160,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -227,14 +286,10 @@ class _Thumb extends StatelessWidget {
         width: 52,
         height: 52,
         child: FutureBuilder<Uint8List?>(
-          future: photoSource.thumbnailFor(
-            item.assetId,
-            width: 160,
-            height: 160,
-          ),
+          future: _future,
           builder: (context, snapshot) {
             final bytes = snapshot.data;
-            if (bytes == null) {
+            if (snapshot.hasError || bytes == null) {
               return const ColoredBox(
                 color: AppColors.chromeStrong,
                 child: Icon(

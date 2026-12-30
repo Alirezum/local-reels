@@ -18,14 +18,14 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../support/fake_clock.dart';
 
-MediaItem _item(String id) {
+MediaItem _item(String id, {int durationMs = 10000}) {
   return MediaItem(
     assetId: id,
     sourceId: 'all',
     displayName: '$id.mp4',
     albumPath: 'DCIM/Camera',
     mediaType: MediaType.video,
-    durationMs: 10000,
+    durationMs: durationMs,
     width: 1080,
     height: 1920,
     modifiedAt: 1,
@@ -236,6 +236,64 @@ void main() {
     );
     expect(controller.batch!.assetIds, stored);
 
+    await disposeScreen(tester);
+  });
+
+  testWidgets('batch rolls over when the local date changes on resume', (
+    tester,
+  ) async {
+    final controller = await tester.runAsync(() async {
+      await media.upsertAll([_photo('a')]);
+      await batches.save(
+        date: '2026-12-05',
+        size: 1,
+        folder: null,
+        assetIds: const ['a'],
+        createdAt: 1,
+      );
+      return loadController();
+    });
+    await pumpBatch(tester, controller!, photoSource: _BatchPhotoSource());
+    expect(controller.phase, BatchPhase.feed);
+    expect(find.text('1/1'), findsOneWidget);
+
+    clock.advance(const Duration(days: 1).inMilliseconds);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settleAsync(tester);
+
+    expect(controller.today, '2026-12-06');
+    expect(controller.phase, BatchPhase.choice);
+    expect(find.text("Today's batch"), findsOneWidget);
+    expect(find.textContaining('Last time (2026-12-05)'), findsOneWidget);
+    await disposeScreen(tester);
+  });
+
+  testWidgets('batch caption formats long durations with hours', (
+    tester,
+  ) async {
+    final controller = await tester.runAsync(() async {
+      await media.upsertAll([
+        _item(
+          'long',
+          durationMs: const Duration(
+            hours: 1,
+            minutes: 2,
+            seconds: 3,
+          ).inMilliseconds,
+        ),
+      ]);
+      await batches.save(
+        date: '2026-12-05',
+        size: 1,
+        folder: null,
+        assetIds: const ['long'],
+        createdAt: 1,
+      );
+      return loadController();
+    });
+    await pumpBatch(tester, controller!, photoSource: _BatchPhotoSource());
+
+    expect(find.textContaining('1:02:03'), findsOneWidget);
     await disposeScreen(tester);
   });
 

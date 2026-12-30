@@ -183,6 +183,13 @@ class _DashboardBody extends StatelessWidget {
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: AppColors.textSecondary),
         ),
+        if (controller.error != null) ...[
+          const SizedBox(height: 16),
+          _RefreshErrorBanner(
+            message: controller.error!,
+            onRetry: () => unawaited(controller.refresh()),
+          ),
+        ],
         const SizedBox(height: 24),
         _SummaryGrid(summary: summary),
         const SizedBox(height: 34),
@@ -325,9 +332,9 @@ class _SummaryGrid extends StatelessWidget {
           children: [
             Expanded(
               child: StatCard(
-                label: 'Reels watched',
+                label: 'All-time views',
                 value: '${summary.totalViews}',
-                caption: '30-second sessions',
+                caption: 'Every play session',
               ),
             ),
             const SizedBox(width: 12),
@@ -341,27 +348,69 @@ class _SummaryGrid extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: StatCard(
-                label: 'Average view',
-                value: formatWatchDuration(summary.averageMsPerView.round()),
-                caption: 'Per view',
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: StatCard(
-                label: 'All-time views',
-                value: '${summary.totalViews}',
-                caption: 'Every play session',
-              ),
-            ),
-          ],
+        StatCard(
+          label: 'Average view',
+          value: formatWatchDuration(summary.averageMsPerView.round()),
+          caption: 'Per view',
         ),
       ],
+    );
+  }
+}
+
+class _RefreshErrorBanner extends StatelessWidget {
+  const _RefreshErrorBanner({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('dashboard-refresh-error'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: AppColors.roseSoft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.roseLine),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(Icons.error_outline, size: 18, color: AppColors.rose),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Could not refresh the dashboard',
+                  style: TextStyle(
+                    color: AppColors.rose,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  message,
+                  style: const TextStyle(color: AppColors.rose, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onRetry,
+            child: const Text(
+              'Try again',
+              style: TextStyle(color: AppColors.rose),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

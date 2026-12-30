@@ -54,6 +54,7 @@ class BatchController extends ChangeNotifier {
   String? _error;
   String? _actionError;
   bool _busy = false;
+  int _loadVersion = 0;
   bool _disposed = false;
 
   BatchPhase get phase => _phase;
@@ -117,6 +118,7 @@ class BatchController extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    final version = ++_loadVersion;
     _phase = BatchPhase.loading;
     _error = null;
     _actionError = null;
@@ -129,30 +131,63 @@ class BatchController extends ChangeNotifier {
     _index = 0;
     _safeNotify();
     try {
-      _defaultSize = await settings.loadBatchSize();
-      _defaultFolder = await settings.loadBatchFolder();
-      _muted = await settings.loadMuted();
-      _today = localDateKey(clock.now());
-      _eligible = await mediaRepository.eligible(source.platformId);
-
-      final today = await batchRepository.forDate(_today);
-      if (today != null) {
-        _batch = today;
-        _previous = null;
-        _hydrate(today);
-        _phase = _items.isEmpty ? BatchPhase.empty : BatchPhase.feed;
+      final defaultSize = await settings.loadBatchSize();
+      final defaultFolder = await settings.loadBatchFolder();
+      final muted = await settings.loadMuted();
+      final today = localDateKey(clock.now());
+      final eligible = await mediaRepository.eligible(source.platformId);
+      if (!_isCurrentLoad(version)) {
         return;
       }
-
-      _batch = null;
-      _previous = await batchRepository.previousBefore(_today);
-      _phase = _previous == null ? BatchPhase.setup : BatchPhase.choice;
+      final todayBatch = await batchRepository.forDate(today);
+      if (!_isCurrentLoad(version)) {
+        return;
+      }
+      DailyBatch? previous;
+      if (todayBatch == null) {
+        previous = await batchRepository.previousBefore(today);
+        if (!_isCurrentLoad(version)) {
+          return;
+        }
+      }
+      _defaultSize = defaultSize;
+      _defaultFolder = defaultFolder;
+      _muted = muted;
+      _today = today;
+      _eligible = eligible;
+      if (todayBatch != null) {
+        _batch = todayBatch;
+        _previous = null;
+        _hydrate(todayBatch);
+        _phase = _items.isEmpty ? BatchPhase.empty : BatchPhase.feed;
+      } else {
+        _batch = null;
+        _previous = previous;
+        _phase = previous == null ? BatchPhase.setup : BatchPhase.choice;
+      }
+      _safeNotify();
     } catch (error) {
+      if (!_isCurrentLoad(version)) {
+        return;
+      }
       _error = error.toString();
       _phase = BatchPhase.error;
-    } finally {
       _safeNotify();
     }
+  }
+
+  bool _isCurrentLoad(int version) => !_disposed && version == _loadVersion;
+
+  /// Reloads today's batch when the local calendar date has advanced.
+  Future<void> checkDayRollover() async {
+    if (_busy || _today.isEmpty) {
+      return;
+    }
+    final today = localDateKey(clock.now());
+    if (today == _today) {
+      return;
+    }
+    await load();
   }
 
   Future<void> createNew(int size, String? folder) async {
@@ -368,13 +403,24 @@ class BatchController extends ChangeNotifier {
 
   Future<void> toggleFavorite() async {
     final item = current;
-    if (item == null) {
+    if (_busy || item == null) {
       return;
     }
-    final next = !item.favorite;
+    final previousFavorite = item.favorite;
+    final next = !previousFavorite;
+    _busy = true;
+    _actionError = null;
     _replaceItem(item, (entry) => entry.copyWith(favorite: next));
     _safeNotify();
-    await mediaRepository.setFavorite(item.assetId, next);
+    try {
+      await mediaRepository.setFavorite(item.assetId, next);
+    } catch (error) {
+      _replaceItem(item, (entry) => entry.copyWith(favorite: previousFavorite));
+      _actionError = error.toString();
+    } finally {
+      _busy = false;
+      _safeNotify();
+    }
   }
 
   Future<void> toggleMute() async {
@@ -385,22 +431,40 @@ class BatchController extends ChangeNotifier {
 
   Future<void> hideActive() async {
     final item = current;
-    if (item == null) {
+    if (_busy || item == null) {
       return;
     }
-    await mediaRepository.setHidden(item.assetId, true);
-    _removeVisible(item.assetId);
+    _busy = true;
+    _actionError = null;
     _safeNotify();
+    try {
+      await mediaRepository.setHidden(item.assetId, true);
+      _removeVisible(item.assetId);
+    } catch (error) {
+      _actionError = error.toString();
+    } finally {
+      _busy = false;
+      _safeNotify();
+    }
   }
 
   Future<void> markBrokenAndSkip([String? assetId]) async {
     final item = _itemFor(assetId);
-    if (item == null) {
+    if (_busy || item == null) {
       return;
     }
-    await mediaRepository.markBroken(item.assetId, 'Could not load media');
-    _removeVisible(item.assetId);
+    _busy = true;
+    _actionError = null;
     _safeNotify();
+    try {
+      await mediaRepository.markBroken(item.assetId, 'Could not load media');
+      _removeVisible(item.assetId);
+    } catch (error) {
+      _actionError = error.toString();
+    } finally {
+      _busy = false;
+      _safeNotify();
+    }
   }
 
   MediaItem? _itemFor(String? assetId) {

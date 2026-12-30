@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/format.dart';
 import '../../../data/media/media_item.dart';
 import '../../../services/discovery/selection.dart';
 import '../../../services/playback/playback_progress.dart';
@@ -166,15 +167,9 @@ class FeedOverlay extends StatelessWidget {
   String _metaLabel(MediaItem item) {
     final parts = <String>[item.mediaType.label.toUpperCase()];
     if (item.isVideo && item.durationMs > 0) {
-      parts.add(_formatDuration(item.duration));
+      parts.add(formatClock(item.duration));
     }
     return parts.join('  ·  ');
-  }
-
-  String _formatDuration(Duration duration) {
-    final minutes = duration.inMinutes;
-    final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
   }
 }
 

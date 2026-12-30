@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/clock.dart';
+import '../../core/format.dart';
 import '../../data/batch/batch_repository.dart';
 import '../../data/media/media_item.dart';
 import '../../data/media/media_repository.dart';
@@ -89,11 +90,15 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(_tracker.tick());
+      unawaited(_controller.checkDayRollover());
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_controller.checkDayRollover());
+    }
     final active = state == AppLifecycleState.resumed;
     if (active == _appActive) {
       return;
@@ -219,42 +224,37 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        return switch (_controller.phase) {
-          BatchPhase.loading => _BatchShell(
-            title: 'Daily batch',
-            onBack: () => Navigator.of(context).pop(),
-            child: const _BatchLoading(),
-          ),
-          BatchPhase.error => _BatchShell(
-            title: 'Daily batch',
-            onBack: () => Navigator.of(context).pop(),
-            child: _BatchError(
-              message: _controller.error ?? 'Unknown error',
-              onRetry: () => unawaited(_controller.load()),
-            ),
-          ),
-          BatchPhase.setup => _BatchSetupScreen(
-            controller: _controller,
-            onClose: _close,
-          ),
-          BatchPhase.choice => _BatchChoiceScreen(
-            controller: _controller,
-            onClose: () => Navigator.of(context).pop(),
-          ),
-          BatchPhase.feed => _buildFeed(context),
-          BatchPhase.empty => _BatchEmptyScreen(
-            controller: _controller,
-            onClose: () => Navigator.of(context).pop(),
-            onNewSet: _controller.openSetup,
-            onAddRandom: () => unawaited(_controller.addRandom()),
-            onDashboard: () => unawaited(_openDashboard()),
-          ),
-        };
-      },
-    );
+    return switch (_controller.phase) {
+      BatchPhase.loading => _BatchShell(
+        title: 'Daily batch',
+        onBack: () => Navigator.of(context).pop(),
+        child: const _BatchLoading(),
+      ),
+      BatchPhase.error => _BatchShell(
+        title: 'Daily batch',
+        onBack: () => Navigator.of(context).pop(),
+        child: _BatchError(
+          message: _controller.error ?? 'Unknown error',
+          onRetry: () => unawaited(_controller.load()),
+        ),
+      ),
+      BatchPhase.setup => _BatchSetupScreen(
+        controller: _controller,
+        onClose: _close,
+      ),
+      BatchPhase.choice => _BatchChoiceScreen(
+        controller: _controller,
+        onClose: () => Navigator.of(context).pop(),
+      ),
+      BatchPhase.feed => _buildFeed(context),
+      BatchPhase.empty => _BatchEmptyScreen(
+        controller: _controller,
+        onClose: () => Navigator.of(context).pop(),
+        onNewSet: _controller.openSetup,
+        onAddRandom: () => unawaited(_controller.addRandom()),
+        onDashboard: () => unawaited(_openDashboard()),
+      ),
+    };
   }
 
   Widget _buildFeed(BuildContext context) {
@@ -1034,7 +1034,7 @@ class _BatchActionRail extends StatelessWidget {
           semanticLabel: item.favorite
               ? 'Remove from favorites'
               : 'Add to favorites',
-          onTap: onToggleFavorite,
+          onTap: busy ? null : onToggleFavorite,
           active: item.favorite,
         ),
         const SizedBox(height: 14),
@@ -1043,7 +1043,7 @@ class _BatchActionRail extends StatelessWidget {
           icon: Icons.visibility_off_outlined,
           label: 'Cut',
           semanticLabel: 'Hide this item',
-          onTap: onHide,
+          onTap: busy ? null : onHide,
         ),
         const SizedBox(height: 14),
         CircleAction(
@@ -1088,12 +1088,7 @@ class _BatchCaption extends StatelessWidget {
   Widget build(BuildContext context) {
     final parts = <String>[item.mediaType.label.toUpperCase()];
     if (item.isVideo && item.durationMs > 0) {
-      final minutes = item.duration.inMinutes;
-      final seconds = item.duration.inSeconds
-          .remainder(60)
-          .toString()
-          .padLeft(2, '0');
-      parts.add('$minutes:$seconds');
+      parts.add(formatClock(item.duration));
     }
     parts.add('TAKE $positionLabel');
     return Column(

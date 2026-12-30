@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +28,70 @@ MediaItem _item(String id, {String album = 'DCIM/Camera'}) {
     firstSeenAt: 1,
     lastSeenAt: 1,
   );
+}
+
+class _GatedMediaRepository extends MediaRepository {
+  _GatedMediaRepository(super.db);
+
+  Completer<void>? favoriteGate;
+  Completer<void>? hiddenGate;
+  Completer<void>? brokenGate;
+  bool failFavorite = false;
+  bool failHidden = false;
+  bool failBroken = false;
+  int favoriteCalls = 0;
+  int hiddenCalls = 0;
+  int brokenCalls = 0;
+
+  @override
+  Future<void> setFavorite(String assetId, bool favorite) async {
+    favoriteCalls++;
+    if (favoriteGate != null) {
+      await favoriteGate!.future;
+    }
+    if (failFavorite) {
+      throw StateError('favorite write failed');
+    }
+    await super.setFavorite(assetId, favorite);
+  }
+
+  @override
+  Future<void> setHidden(String assetId, bool hidden) async {
+    hiddenCalls++;
+    if (hiddenGate != null) {
+      await hiddenGate!.future;
+    }
+    if (failHidden) {
+      throw StateError('hidden write failed');
+    }
+    await super.setHidden(assetId, hidden);
+  }
+
+  @override
+  Future<void> markBroken(String assetId, String reason) async {
+    brokenCalls++;
+    if (brokenGate != null) {
+      await brokenGate!.future;
+    }
+    if (failBroken) {
+      throw StateError('broken write failed');
+    }
+    await super.markBroken(assetId, reason);
+  }
+}
+
+class _ScriptedMediaRepository extends MediaRepository {
+  _ScriptedMediaRepository(super.db);
+
+  final List<Future<List<MediaItem>> Function()> script = [];
+
+  @override
+  Future<List<MediaItem>> eligible(String sourceId) {
+    if (script.isNotEmpty) {
+      return script.removeAt(0)();
+    }
+    return super.eligible(sourceId);
+  }
 }
 
 void main() {
@@ -393,6 +458,191 @@ void main() {
     expect(nextDay.phase, BatchPhase.choice);
     expect(nextDay.previous!.date, '2026-12-05');
     nextDay.dispose();
+  });
+
+  test('favorite action is busy-guarded and rolls back on error', () async {
+    final repo = _GatedMediaRepository(db);
+    await repo.upsertAll([_item('a')]);
+    final controller = BatchController(
+      source: MediaSource.library(permissionScope: PermissionScope.full),
+      mediaRepository: repo,
+      batchRepository: batches,
+      settings: settings,
+      clock: clock,
+      random: Random(5),
+    );
+    await controller.load();
+    await controller.createNew(1, null);
+    expect(controller.current!.favorite, isFalse);
+
+    final gate = Completer<void>();
+    repo
+      ..favoriteGate = gate
+      ..failFavorite = true;
+    final first = controller.toggleFavorite();
+    expect(controller.busy, isTrue);
+    expect(controller.current!.favorite, isTrue);
+
+    await controller.toggleFavorite();
+    expect(repo.favoriteCalls, 1);
+
+    gate.complete();
+    await first;
+    expect(controller.busy, isFalse);
+    expect(controller.current!.favorite, isFalse);
+    expect(controller.actionError, contains('favorite write failed'));
+    expect((await repo.byId('a'))!.favorite, isFalse);
+    controller.dispose();
+  });
+
+  test('hide failure keeps the visible item and surfaces the error', () async {
+    final repo = _GatedMediaRepository(db);
+    await repo.upsertAll([_item('a')]);
+    final controller = BatchController(
+      source: MediaSource.library(permissionScope: PermissionScope.full),
+      mediaRepository: repo,
+      batchRepository: batches,
+      settings: settings,
+      clock: clock,
+      random: Random(5),
+    );
+    await controller.load();
+    await controller.createNew(1, null);
+
+    final gate = Completer<void>();
+    repo
+      ..hiddenGate = gate
+      ..failHidden = true;
+    final first = controller.hideActive();
+    expect(controller.busy, isTrue);
+    await controller.hideActive();
+    expect(repo.hiddenCalls, 1);
+
+    gate.complete();
+    await first;
+    expect(controller.busy, isFalse);
+    expect(controller.items.single.assetId, 'a');
+    expect(controller.phase, BatchPhase.feed);
+    expect(controller.actionError, contains('hidden write failed'));
+    expect((await repo.byId('a'))!.hidden, isFalse);
+    controller.dispose();
+  });
+
+  test('keyed broken failure keeps the item and surfaces the error', () async {
+    final repo = _GatedMediaRepository(db);
+    await repo.upsertAll([_item('a')]);
+    final controller = BatchController(
+      source: MediaSource.library(permissionScope: PermissionScope.full),
+      mediaRepository: repo,
+      batchRepository: batches,
+      settings: settings,
+      clock: clock,
+      random: Random(5),
+    );
+    await controller.load();
+    await controller.createNew(1, null);
+
+    final gate = Completer<void>();
+    repo
+      ..brokenGate = gate
+      ..failBroken = true;
+    final first = controller.markBrokenAndSkip('a');
+    expect(controller.busy, isTrue);
+    await controller.markBrokenAndSkip('a');
+    expect(repo.brokenCalls, 1);
+
+    gate.complete();
+    await first;
+    expect(controller.busy, isFalse);
+    expect(controller.items.single.assetId, 'a');
+    expect(controller.actionError, contains('broken write failed'));
+    expect((await repo.byId('a'))!.broken, isFalse);
+    controller.dispose();
+  });
+
+  test('checkDayRollover reloads when the local date changes', () async {
+    await media.upsertAll([_item('a')]);
+    final controller = await build();
+    await controller.createNew(1, null);
+    expect(controller.today, '2026-12-05');
+    expect(controller.phase, BatchPhase.feed);
+
+    await controller.checkDayRollover();
+    expect(controller.today, '2026-12-05');
+    expect(controller.phase, BatchPhase.feed);
+
+    clock.advance(const Duration(days: 1).inMilliseconds);
+    await controller.checkDayRollover();
+    expect(controller.today, '2026-12-06');
+    expect(controller.phase, BatchPhase.choice);
+    expect(controller.previous!.date, '2026-12-05');
+    controller.dispose();
+  });
+
+  test('stale loads cannot publish folder metadata or errors', () async {
+    final repo = _ScriptedMediaRepository(db);
+    await repo.upsertAll([_item('a')]);
+    final controller = BatchController(
+      source: MediaSource.library(permissionScope: PermissionScope.full),
+      mediaRepository: repo,
+      batchRepository: batches,
+      settings: settings,
+      clock: clock,
+      random: Random(5),
+    );
+    await controller.load();
+    final gate = Completer<void>();
+    repo.script.addAll([
+      () async {
+        await gate.future;
+        return [_item('old', album: 'Old/Camera')];
+      },
+      () async => [_item('fresh', album: 'Fresh/Camera')],
+    ]);
+
+    final stale = controller.load();
+    final fresh = controller.load();
+    await fresh;
+    expect(controller.folderOptions.map((option) => option.name), ['Fresh']);
+
+    gate.complete();
+    await stale;
+    expect(controller.folderOptions.map((option) => option.name), ['Fresh']);
+    expect(controller.error, isNull);
+    controller.dispose();
+  });
+
+  test('stale load errors cannot overwrite newer state', () async {
+    final repo = _ScriptedMediaRepository(db);
+    await repo.upsertAll([_item('a')]);
+    final controller = BatchController(
+      source: MediaSource.library(permissionScope: PermissionScope.full),
+      mediaRepository: repo,
+      batchRepository: batches,
+      settings: settings,
+      clock: clock,
+      random: Random(5),
+    );
+    await controller.load();
+    final gate = Completer<void>();
+    repo.script.addAll([
+      () async {
+        await gate.future;
+        throw StateError('stale batch failure');
+      },
+      () async => [_item('fresh', album: 'Fresh/Camera')],
+    ]);
+
+    final stale = controller.load();
+    final fresh = controller.load();
+    await fresh;
+    gate.complete();
+    await stale;
+
+    expect(controller.error, isNull);
+    expect(controller.phase, BatchPhase.setup);
+    expect(controller.folderOptions.map((option) => option.name), ['Fresh']);
+    controller.dispose();
   });
 
   test('uses an injectable clock type', () {

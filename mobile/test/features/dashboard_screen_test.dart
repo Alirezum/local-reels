@@ -11,6 +11,20 @@ import 'package:local_reels/features/dashboard/dashboard_screen.dart';
 import 'package:local_reels/theme/app_theme.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+class _FlakyWatchRepository extends WatchRepository {
+  _FlakyWatchRepository(super.db);
+
+  bool fail = false;
+
+  @override
+  Future<List<WatchEvent>> allEvents() async {
+    if (fail) {
+      throw StateError('refresh failed');
+    }
+    return super.allEvents();
+  }
+}
+
 class _FixedClock extends Clock {
   _FixedClock(this.value);
 
@@ -47,12 +61,12 @@ void main() {
 
   late AppDatabase db;
   late MediaRepository media;
-  late WatchRepository watch;
+  late _FlakyWatchRepository watch;
 
   setUp(() async {
     db = await AppDatabase.open(path: inMemoryDatabasePath, enableWal: false);
     media = MediaRepository(db);
-    watch = WatchRepository(db);
+    watch = _FlakyWatchRepository(db);
   });
 
   tearDown(() async {
@@ -132,6 +146,74 @@ void main() {
       scrollable: scrollable,
     );
     expect(find.text('DCIM'), findsOneWidget);
+  });
+
+  testWidgets('summary shows each metric exactly once', (tester) async {
+    await tester.runAsync(() async {
+      await media.upsertAll([_item('a')]);
+      await watch.append(
+        WatchEvent(
+          assetId: 'a',
+          startedAt: 0,
+          endedAt: 60000,
+          watchedMs: 60000,
+          recordedAt: DateTime(2026, 12, 3, 10).millisecondsSinceEpoch,
+        ),
+      );
+    });
+    await pumpDashboard(tester);
+
+    expect(find.text('Watch time, all time'), findsOneWidget);
+    expect(find.text('All-time views'), findsOneWidget);
+    expect(find.text('Items watched'), findsOneWidget);
+    expect(find.text('Average view'), findsOneWidget);
+    expect(find.text('Reels watched'), findsNothing);
+    expect(find.byKey(const Key('dashboard-refresh-error')), findsNothing);
+  });
+
+  testWidgets('refresh failure keeps stats and shows a retryable error', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await media.upsertAll([_item('a')]);
+      await watch.append(
+        WatchEvent(
+          assetId: 'a',
+          startedAt: 0,
+          endedAt: 60000,
+          watchedMs: 60000,
+          recordedAt: DateTime(2026, 12, 3, 10).millisecondsSinceEpoch,
+        ),
+      );
+    });
+    await pumpDashboard(tester);
+    expect(find.text('All-time views'), findsOneWidget);
+    expect(find.text('1m 0s'), findsWidgets);
+
+    watch.fail = true;
+    await tester.tap(find.byTooltip('Refresh dashboard'));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('dashboard-refresh-error')), findsOneWidget);
+    expect(find.text('Could not refresh the dashboard'), findsOneWidget);
+    expect(find.textContaining('refresh failed'), findsOneWidget);
+    expect(find.text('All-time views'), findsOneWidget);
+    expect(find.text('1m 0s'), findsWidgets);
+
+    watch.fail = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('dashboard-refresh-error')), findsNothing);
+    expect(find.text('All-time views'), findsOneWidget);
   });
 
   testWidgets('range and grouping controls update the dashboard', (
