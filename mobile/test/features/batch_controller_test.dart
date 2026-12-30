@@ -236,6 +236,24 @@ void main() {
     },
   );
 
+  test('keyed broken skip removes only the referenced batch item', () async {
+    await media.upsertAll([_item('a'), _item('b'), _item('c')]);
+    final controller = await build();
+    await controller.createNew(3, null);
+    final currentId = controller.current!.assetId;
+    final targetId = controller.items
+        .map((item) => item.assetId)
+        .firstWhere((id) => id != currentId);
+
+    await controller.markBrokenAndSkip(targetId);
+
+    expect(controller.items.any((item) => item.assetId == targetId), isFalse);
+    expect(controller.current!.assetId, currentId);
+    expect((await media.byId(targetId))!.broken, isTrue);
+    expect((await media.byId(currentId))!.broken, isFalse);
+    controller.dispose();
+  });
+
   test('favorites persist without changing the batch', () async {
     await media.upsertAll([_item('a')]);
     final controller = await build();

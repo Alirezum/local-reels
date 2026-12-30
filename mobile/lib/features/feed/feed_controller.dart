@@ -295,22 +295,39 @@ class FeedController extends ChangeNotifier {
     _safeNotify();
   }
 
-  Future<void> markBrokenAndSkip() async {
-    final item = current;
+  Future<void> markBrokenAndSkip([String? assetId]) async {
+    final item = _itemFor(assetId);
     if (item == null) {
       return;
     }
     await mediaRepository.markBroken(item.assetId, 'Could not load media');
+    final removedIndex = _items.indexWhere(
+      (entry) => entry.assetId == item.assetId,
+    );
     _items = _items
         .where((entry) => entry.assetId != item.assetId)
         .toList(growable: false);
     if (_items.isEmpty) {
       _index = 0;
+    } else if (removedIndex >= 0 && removedIndex < _index) {
+      _index--;
     } else if (_index >= _items.length) {
       _index = _items.length - 1;
     }
     _lastShownId = current?.assetId ?? _lastShownId;
     _safeNotify();
+  }
+
+  MediaItem? _itemFor(String? assetId) {
+    if (assetId == null) {
+      return current;
+    }
+    for (final item in _items) {
+      if (item.assetId == assetId) {
+        return item;
+      }
+    }
+    return null;
   }
 
   Future<void> toggleMute() async {

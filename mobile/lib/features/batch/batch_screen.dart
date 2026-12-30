@@ -179,7 +179,7 @@ class _BatchScreenState extends State<BatchScreen> with WidgetsBindingObserver {
         duration: const Duration(seconds: 3),
       ),
     );
-    unawaited(_controller.markBrokenAndSkip());
+    unawaited(_controller.markBrokenAndSkip(item.assetId));
   }
 
   void _close() {

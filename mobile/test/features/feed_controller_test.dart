@@ -155,6 +155,20 @@ void main() {
     expect(await settings.loadMuted(), isFalse);
   });
 
+  test('keyed broken skip removes only the referenced item', () async {
+    await media.upsertAll([_item('a'), _item('b'), _item('c')]);
+    final controller = await build();
+    final currentId = controller.current!.assetId;
+    final targetId = ['a', 'b', 'c'].firstWhere((id) => id != currentId);
+
+    await controller.markBrokenAndSkip(targetId);
+
+    expect(controller.items.any((item) => item.assetId == targetId), isFalse);
+    expect(controller.current!.assetId, currentId);
+    expect((await media.byId(targetId))!.broken, isTrue);
+    expect((await media.byId(currentId))!.broken, isFalse);
+  });
+
   test('marking a broken item skips it and excludes it later', () async {
     await media.upsertAll([_item('a'), _item('b')]);
     final controller = await build();

@@ -96,6 +96,20 @@ void main() {
       expect(await media.eligible('all'), hasLength(1));
     });
 
+    test('clears broken flags only for the requested source', () async {
+      await media.upsertAll([
+        _item('a', sourceId: 'all'),
+        _item('other', sourceId: 'album-1'),
+      ]);
+      await media.markBroken('a', 'decode failed');
+      await media.markBroken('other', 'decode failed');
+
+      await media.clearBrokenForSource('all');
+
+      expect((await media.byId('a'))!.broken, isFalse);
+      expect((await media.byId('other'))!.broken, isTrue);
+    });
+
     test('marks only unscanned items of the source unavailable', () async {
       await media.upsertAll([
         _item('a', seenAt: 100),

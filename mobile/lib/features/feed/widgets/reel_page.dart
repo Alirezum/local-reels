@@ -49,12 +49,15 @@ class _ReelPageState extends State<ReelPage> {
   Future<Uint8List?>? _thumbFuture;
   bool _loadingVideo = false;
   bool _failed = false;
-  bool _errorReported = false;
+  bool _failureReported = false;
+  MediaItem? _failedItem;
   bool _userPaused = false;
   bool _reduceMotion = false;
   bool _lastIsPlaying = false;
   bool _seeking = false;
   Duration? _pendingSeek;
+  int _initGeneration = 0;
+  int _visibilityGeneration = 0;
 
   @override
   void initState() {
@@ -62,7 +65,7 @@ class _ReelPageState extends State<ReelPage> {
     widget.seekRequests?.addListener(_onSeekRequested);
     _thumbFuture = _loadThumb();
     if (widget.item.isVideo) {
-      _initVideo();
+      unawaited(_initVideo());
     }
   }
 
@@ -72,9 +75,10 @@ class _ReelPageState extends State<ReelPage> {
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     if (reduceMotion != _reduceMotion) {
       _reduceMotion = reduceMotion;
-      if (_reduceMotion && (_video?.value.isPlaying ?? false)) {
-        _video?.pause();
-        _report(false);
+      final video = _video;
+      if (_reduceMotion && (video?.value.isPlaying ?? false)) {
+        final item = widget.item;
+        unawaited(_runControl(video!, () => video.pause(), item: item));
       }
     }
   }
@@ -90,22 +94,36 @@ class _ReelPageState extends State<ReelPage> {
       if (widget.active) {
         widget.progress?.value = null;
       }
+      _initGeneration++;
+      _visibilityGeneration++;
       _disposeVideo();
+      _pendingSeek = null;
+      _seeking = false;
       _failed = false;
-      _errorReported = false;
+      _failureReported = false;
+      _failedItem = null;
       _userPaused = false;
+      _loadingVideo = false;
+      _lastIsPlaying = false;
       _thumbFuture = _loadThumb();
       if (widget.item.isVideo) {
-        _initVideo();
+        unawaited(_initVideo());
       }
       return;
     }
     if (oldWidget.muted != widget.muted) {
-      _video?.setVolume(widget.muted ? 0 : 1);
+      final video = _video;
+      if (video != null) {
+        final item = widget.item;
+        final muted = widget.muted;
+        unawaited(
+          _runControl(video, () => video.setVolume(muted ? 0 : 1), item: item),
+        );
+      }
     }
     if (oldWidget.active != widget.active ||
         oldWidget.appActive != widget.appActive) {
-      _handleVisibilityChange();
+      unawaited(_handleVisibilityChange());
     }
   }
 
@@ -117,27 +135,59 @@ class _ReelPageState extends State<ReelPage> {
     );
   }
 
+  bool _isInitCurrent(int generation, MediaItem item) {
+    return mounted &&
+        generation == _initGeneration &&
+        widget.item.assetId == item.assetId;
+  }
+
+  bool _isCurrentVideo(VideoPlayerController video, MediaItem item) {
+    return mounted &&
+        identical(video, _video) &&
+        widget.item.assetId == item.assetId;
+  }
+
   Future<void> _initVideo() async {
+    final generation = ++_initGeneration;
+    final item = widget.item;
     if (mounted) {
-      setState(() => _loadingVideo = true);
+      setState(() {
+        _loadingVideo = true;
+        _failed = false;
+        _failureReported = false;
+        _failedItem = null;
+      });
     }
-    final file = await widget.photoSource.fileFor(widget.item.assetId);
-    if (!mounted) {
+    File? file;
+    try {
+      file = await widget.photoSource.fileFor(item.assetId);
+    } catch (_) {
+      file = null;
+    }
+    if (!_isInitCurrent(generation, item)) {
       return;
     }
     if (file == null) {
-      _fail();
+      _fail(item);
       return;
     }
     final controller = VideoPlayerController.file(File(file.path));
     try {
       await controller.initialize();
-      if (!mounted) {
-        await controller.dispose();
+      if (!_isInitCurrent(generation, item)) {
+        await _safeDispose(controller);
         return;
       }
       await controller.setLooping(true);
+      if (!_isInitCurrent(generation, item)) {
+        await _safeDispose(controller);
+        return;
+      }
       await controller.setVolume(widget.muted ? 0 : 1);
+      if (!_isInitCurrent(generation, item)) {
+        await _safeDispose(controller);
+        return;
+      }
       controller.addListener(_onVideoChanged);
       setState(() {
         _video = controller;
@@ -146,12 +196,22 @@ class _ReelPageState extends State<ReelPage> {
       _publishProgress();
       if (widget.active && widget.appActive && !_userPaused && !_reduceMotion) {
         await controller.play();
-        _report(true);
+        if (!_isCurrentVideo(controller, item)) {
+          return;
+        }
+        _report(true, item);
         _publishProgress();
       }
     } catch (_) {
-      await controller.dispose();
-      _fail();
+      controller.removeListener(_onVideoChanged);
+      if (identical(_video, controller)) {
+        _video = null;
+        _lastIsPlaying = false;
+      }
+      await _safeDispose(controller);
+      if (_isInitCurrent(generation, item)) {
+        _fail(item);
+      }
     }
   }
 
@@ -198,51 +258,113 @@ class _ReelPageState extends State<ReelPage> {
     }
   }
 
+  Future<void> _runControl(
+    VideoPlayerController video,
+    Future<void> Function() action, {
+    required MediaItem item,
+  }) async {
+    try {
+      await action();
+    } catch (_) {
+      if (_isCurrentVideo(video, item)) {
+        _fail(item);
+      }
+    }
+  }
+
   Future<void> _handleVisibilityChange() async {
+    _maybeReportFailure();
+    if (_failed) {
+      return;
+    }
+    final token = ++_visibilityGeneration;
     final video = _video;
+    final item = widget.item;
     if (video == null || !video.value.isInitialized) {
       return;
     }
-    if (!widget.active) {
-      _userPaused = false;
-      if (video.value.isPlaying) {
-        await video.pause();
-      }
-      await video.seekTo(Duration.zero);
-      _report(false);
-      _publishProgress();
+    if (!_isCurrentVideo(video, item)) {
       return;
     }
-    if (!widget.appActive) {
-      if (video.value.isPlaying) {
-        await video.pause();
-      }
-      _report(false);
-      _publishProgress();
-      return;
+    bool stillCurrent() {
+      return token == _visibilityGeneration && _isCurrentVideo(video, item);
     }
-    if (!_userPaused && !_reduceMotion) {
-      await video.play();
-      _report(true);
-      _publishProgress();
-    } else {
-      _publishProgress();
+
+    try {
+      if (!widget.active) {
+        _userPaused = false;
+        if (video.value.isPlaying) {
+          await video.pause();
+        }
+        if (!stillCurrent()) {
+          return;
+        }
+        await video.seekTo(Duration.zero);
+        if (!stillCurrent()) {
+          return;
+        }
+        _report(false, item);
+        _publishProgress();
+        return;
+      }
+      if (!widget.appActive) {
+        if (video.value.isPlaying) {
+          await video.pause();
+        }
+        if (!stillCurrent()) {
+          return;
+        }
+        _report(false, item);
+        _publishProgress();
+        return;
+      }
+      if (!_userPaused && !_reduceMotion) {
+        await video.play();
+        if (!stillCurrent()) {
+          return;
+        }
+        _report(true, item);
+        _publishProgress();
+      } else {
+        _publishProgress();
+      }
+    } catch (_) {
+      if (stillCurrent()) {
+        _fail(item);
+      }
     }
   }
 
   Future<void> _togglePlayback() async {
     final video = _video;
+    final item = widget.item;
     if (video == null || !video.value.isInitialized) {
       return;
     }
-    if (video.value.isPlaying) {
-      await video.pause();
-      _userPaused = true;
-      _report(false);
-    } else {
-      await video.play();
-      _userPaused = false;
-      _report(true);
+    if (!_isCurrentVideo(video, item)) {
+      return;
+    }
+    try {
+      if (video.value.isPlaying) {
+        await video.pause();
+        if (!_isCurrentVideo(video, item)) {
+          return;
+        }
+        _userPaused = true;
+        _report(false, item);
+      } else {
+        await video.play();
+        if (!_isCurrentVideo(video, item)) {
+          return;
+        }
+        _userPaused = false;
+        _report(true, item);
+      }
+    } catch (_) {
+      if (_isCurrentVideo(video, item)) {
+        _fail(item);
+      }
+      return;
     }
     if (mounted) {
       setState(() {});
@@ -289,14 +411,14 @@ class _ReelPageState extends State<ReelPage> {
         final wasPlaying = video.value.isPlaying;
         try {
           await video.seekTo(target);
+          if (!mounted || video != _video) {
+            return;
+          }
+          if (!wasPlaying && video.value.isPlaying) {
+            await video.pause();
+          }
         } catch (_) {
           return;
-        }
-        if (!mounted || video != _video) {
-          return;
-        }
-        if (!wasPlaying && video.value.isPlaying) {
-          await video.pause();
         }
       }
     } finally {
@@ -310,25 +432,53 @@ class _ReelPageState extends State<ReelPage> {
     }
   }
 
-  void _report(bool playing) {
-    if (_errorReported) {
+  void _report(bool playing, MediaItem item) {
+    if (!mounted || _failed || _failureReported) {
       return;
     }
-    widget.onPlayingChanged(playing, widget.item.assetId);
+    if (widget.item.assetId != item.assetId) {
+      return;
+    }
+    widget.onPlayingChanged(playing, item.assetId);
   }
 
-  void _fail() {
-    if (_errorReported) {
+  void _maybeReportFailure() {
+    if (!mounted || !_failed || _failureReported) {
       return;
     }
-    _errorReported = true;
+    if (!widget.active || !widget.appActive) {
+      return;
+    }
+    final item = _failedItem ?? widget.item;
+    _failureReported = true;
+    widget.onPlayingChanged(false, item.assetId);
+    widget.onError(item);
+  }
+
+  void _fail([MediaItem? item]) {
+    if (!mounted || _failed) {
+      return;
+    }
+    final target = item ?? widget.item;
+    if (widget.item.assetId != target.assetId) {
+      return;
+    }
+    _failed = true;
+    _failedItem = target;
+    _loadingVideo = false;
     if (widget.active) {
       widget.progress?.value = null;
     }
-    if (mounted) {
-      setState(() => _failed = true);
+    setState(() {});
+    _maybeReportFailure();
+  }
+
+  Future<void> _safeDispose(VideoPlayerController controller) async {
+    try {
+      await controller.dispose();
+    } catch (_) {
+      // Disposal failures must not escape asynchronous initialization.
     }
-    widget.onError(widget.item);
   }
 
   void _disposeVideo() {
@@ -337,13 +487,16 @@ class _ReelPageState extends State<ReelPage> {
     _lastIsPlaying = false;
     if (video != null) {
       video.removeListener(_onVideoChanged);
-      video.dispose();
+      unawaited(_safeDispose(video));
     }
   }
 
   @override
   void dispose() {
+    _initGeneration++;
+    _visibilityGeneration++;
     widget.seekRequests?.removeListener(_onSeekRequested);
+    _pendingSeek = null;
     _disposeVideo();
     super.dispose();
   }
@@ -351,13 +504,30 @@ class _ReelPageState extends State<ReelPage> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
+    final playing =
+        item.isVideo && !_failed && (_video?.value.isPlaying ?? false);
+    final stateLabel = _failed
+        ? 'unavailable offline'
+        : playing
+        ? 'playing'
+        : 'paused';
+    final label = item.isVideo
+        ? 'Video ${item.displayName}, $stateLabel'
+        : 'Photo ${item.displayName}';
+    final hint = item.isVideo && !_failed
+        ? (playing ? 'Double tap to pause' : 'Double tap to play')
+        : null;
     return Semantics(
-      label: item.isVideo
-          ? 'Video ${item.displayName}'
-          : 'Photo ${item.displayName}',
+      container: true,
+      excludeSemantics: true,
+      label: label,
+      hint: hint,
+      button: item.isVideo && !_failed,
+      onTap: item.isVideo && !_failed ? _togglePlayback : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: item.isVideo ? _togglePlayback : null,
+        excludeFromSemantics: true,
+        onTap: item.isVideo && !_failed ? _togglePlayback : null,
         child: ColoredBox(
           color: AppColors.canvas,
           child: Stack(
@@ -378,6 +548,8 @@ class _ReelPageState extends State<ReelPage> {
               if (_failed) _buildFailure(),
               if (!_failed &&
                   item.isVideo &&
+                  widget.active &&
+                  widget.appActive &&
                   _video != null &&
                   _video!.value.isInitialized &&
                   !_video!.value.isPlaying)

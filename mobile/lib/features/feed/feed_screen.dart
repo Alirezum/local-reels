@@ -220,7 +220,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
         duration: const Duration(seconds: 3),
       ),
     );
-    unawaited(widget.controller.markBrokenAndSkip());
+    unawaited(widget.controller.markBrokenAndSkip(item.assetId));
   }
 
   Future<void> _openSettings() async {

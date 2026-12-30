@@ -49,6 +49,24 @@ class _FakePhotoSource extends PhotoManagerSource {
   }
 }
 
+class _InterruptingPhotoSource extends _FakePhotoSource {
+  _InterruptingPhotoSource(super.assets, {required this.failOnPage});
+
+  final int failOnPage;
+
+  @override
+  Future<List<LibraryAsset>> page(
+    MediaSource source, {
+    required int page,
+    required int size,
+  }) async {
+    if (page == failOnPage) {
+      throw StateError('scan interrupted');
+    }
+    return super.page(source, page: page, size: size);
+  }
+}
+
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
@@ -149,6 +167,59 @@ void main() {
     final restored = await repository.byId('a');
     expect(restored!.available, isTrue);
     expect(restored.broken, isFalse);
+  });
+
+  test(
+    'a complete rescan clears broken flags for the scanned source',
+    () async {
+      final photoSource = _FakePhotoSource([_asset('a'), _asset('b')]);
+      final indexer = MediaIndexer(
+        source: photoSource,
+        repository: repository,
+        clock: clock,
+        pageSize: 10,
+      );
+      await indexer.index(source());
+      await repository.markBroken('a', 'decode failed');
+      expect(await repository.eligible('all'), hasLength(1));
+
+      clock.advance(1000);
+      await indexer.index(source());
+
+      expect((await repository.byId('a'))!.broken, isFalse);
+      expect(await repository.eligible('all'), hasLength(2));
+    },
+  );
+
+  test('an interrupted rescan leaves broken flags untouched', () async {
+    final photoSource = _InterruptingPhotoSource([
+      _asset('a'),
+      _asset('b'),
+      _asset('c'),
+    ], failOnPage: 1);
+    final indexer = MediaIndexer(
+      source: photoSource,
+      repository: repository,
+      clock: clock,
+      pageSize: 1,
+    );
+    await repository.upsertAll([
+      LibraryAsset(
+        id: 'b',
+        displayName: 'b.mp4',
+        albumPath: 'Camera',
+        mediaType: MediaType.video,
+        durationMs: 12000,
+        width: 1080,
+        height: 1920,
+        modifiedAt: 1,
+      ).toMediaItem(sourceId: 'all', sourceName: 'All', seenAt: 1),
+    ]);
+    await repository.markBroken('b', 'decode failed');
+
+    await expectLater(indexer.index(source()), throwsStateError);
+
+    expect((await repository.byId('b'))!.broken, isTrue);
   });
 
   test('an empty source completes and marks everything unavailable', () async {

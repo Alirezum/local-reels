@@ -180,4 +180,17 @@ class MediaRepository {
       whereArgs: [assetId],
     );
   }
+
+  /// Clears broken flags for a source after a complete successful scan.
+  ///
+  /// An interrupted scan must not call this, so items that failed previously
+  /// are retried once after a full rescan rather than on every partial pass.
+  Future<void> clearBrokenForSource(String sourceId) async {
+    await _db.db.update(
+      'media_items',
+      {'broken': 0, 'last_error': null},
+      where: 'source_id = ?',
+      whereArgs: [sourceId],
+    );
+  }
 }

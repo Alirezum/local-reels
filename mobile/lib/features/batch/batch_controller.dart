@@ -393,14 +393,26 @@ class BatchController extends ChangeNotifier {
     _safeNotify();
   }
 
-  Future<void> markBrokenAndSkip() async {
-    final item = current;
+  Future<void> markBrokenAndSkip([String? assetId]) async {
+    final item = _itemFor(assetId);
     if (item == null) {
       return;
     }
     await mediaRepository.markBroken(item.assetId, 'Could not load media');
     _removeVisible(item.assetId);
     _safeNotify();
+  }
+
+  MediaItem? _itemFor(String? assetId) {
+    if (assetId == null) {
+      return current;
+    }
+    for (final item in _items) {
+      if (item.assetId == assetId) {
+        return item;
+      }
+    }
+    return null;
   }
 
   void clearActionError() {

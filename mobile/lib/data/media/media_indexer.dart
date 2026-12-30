@@ -59,6 +59,7 @@ class MediaIndexer {
       sourceId: mediaSource.platformId,
       seenBefore: scanStartedAt,
     );
+    await repository.clearBrokenForSource(mediaSource.platformId);
     return mediaSource.copyWith(lastIndexedAt: clock.nowMs());
   }
 }
