@@ -9,6 +9,8 @@ import 'package:local_reels/data/media/photo_manager_source.dart';
 import 'package:local_reels/features/feed/widgets/reel_page.dart';
 import 'package:local_reels/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
+// ignore: depend_on_referenced_packages
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 MediaItem _item(String id, {MediaType type = MediaType.video}) {
   return MediaItem(
@@ -27,9 +29,10 @@ MediaItem _item(String id, {MediaType type = MediaType.video}) {
 }
 
 class _FakePhotoSource extends PhotoManagerSource {
-  _FakePhotoSource({this.delayedFiles = const {}});
+  _FakePhotoSource({this.delayedFiles = const {}, this.file});
 
   final Map<String, Completer<File?>> delayedFiles;
+  final File? file;
 
   @override
   Future<File?> fileFor(String assetId) {
@@ -37,7 +40,7 @@ class _FakePhotoSource extends PhotoManagerSource {
     if (delayed != null) {
       return delayed.future;
     }
-    return Future<File?>.value(null);
+    return Future<File?>.value(file);
   }
 
   @override
@@ -48,6 +51,71 @@ class _FakePhotoSource extends PhotoManagerSource {
   }) async {
     return null;
   }
+}
+
+class _FakeVideoPlatform extends VideoPlayerPlatform {
+  final StreamController<VideoEvent> _events =
+      StreamController<VideoEvent>.broadcast();
+  int _nextId = 1;
+  int playCalls = 0;
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<int?> createWithOptions(VideoCreationOptions options) async {
+    return _nextId++;
+  }
+
+  @override
+  Stream<VideoEvent> videoEventsFor(int playerId) {
+    final events = _events;
+    Future<void>.microtask(() {
+      if (!events.isClosed) {
+        events.add(
+          VideoEvent(
+            eventType: VideoEventType.initialized,
+            duration: const Duration(seconds: 10),
+            size: const Size(1080, 1920),
+          ),
+        );
+      }
+    });
+    return events.stream;
+  }
+
+  @override
+  Future<void> setLooping(int playerId, bool looping) async {}
+
+  @override
+  Future<void> setVolume(int playerId, double volume) async {}
+
+  @override
+  Future<void> setPlaybackSpeed(int playerId, double speed) async {}
+
+  @override
+  Future<void> play(int playerId) async {
+    playCalls++;
+  }
+
+  @override
+  Future<void> pause(int playerId) async {}
+
+  @override
+  Future<void> dispose(int playerId) async {}
+
+  @override
+  Future<Duration> getPosition(int playerId) async => Duration.zero;
+
+  @override
+  Future<void> seekTo(int playerId, Duration position) async {}
+
+  @override
+  Widget buildViewWithOptions(VideoViewOptions options) {
+    return const SizedBox.expand(key: Key('fake-video'));
+  }
+
+  Future<void> close() => _events.close();
 }
 
 void main() {
@@ -224,6 +292,59 @@ void main() {
     final data = tester.getSemantics(finder).getSemanticsData();
     expect(data.hasAction(SemanticsAction.tap), isFalse);
     handle.dispose();
+  });
+
+  testWidgets('videos expose playing and paused semantics with tap action', (
+    tester,
+  ) async {
+    final previousPlatform = VideoPlayerPlatform.instance;
+    final platform = _FakeVideoPlatform();
+    VideoPlayerPlatform.instance = platform;
+    final handle = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(
+            body: ReelPage(
+              item: _item('a'),
+              active: true,
+              appActive: true,
+              muted: true,
+              photoSource: _FakePhotoSource(file: File('/tmp/reel-test.mp4')),
+              onPlayingChanged: (_, _) {},
+              onError: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      var finder = find.bySemanticsLabel('Video a.mp4, playing');
+      expect(finder, findsOneWidget);
+      var data = tester.getSemantics(finder).getSemanticsData();
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+      expect(data.hint, 'Double tap to pause');
+
+      await tester.tap(finder);
+      await tester.pump();
+      await tester.pump();
+
+      finder = find.bySemanticsLabel('Video a.mp4, paused');
+      expect(finder, findsOneWidget);
+      data = tester.getSemantics(finder).getSemanticsData();
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+      expect(data.hint, 'Double tap to play');
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    } finally {
+      handle.dispose();
+      VideoPlayerPlatform.instance = previousPlatform;
+      await platform.close();
+    }
   });
 
   testWidgets('failed videos expose an unavailable state in semantics', (

@@ -189,60 +189,64 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       backgroundColor: AppColors.chrome,
       barrierColor: AppColors.scrim,
       builder: (context) {
+        final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
         return SafeArea(
           top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.hairline,
-                      borderRadius: BorderRadius.circular(999),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.hairline,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  'Offline and private',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Local Reels never needs a connection. It reads the media you choose, stores its small local database, and nothing else.',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    height: 1.45,
+                  const SizedBox(height: 22),
+                  Text(
+                    'Offline and private',
+                    style: Theme.of(context).textTheme.headlineSmall,
                   ),
-                ),
-                const SizedBox(height: 18),
-                const _PrivacyRow(
-                  icon: Icons.wifi_off_rounded,
-                  title: 'No network requests',
-                  body: 'There is no account, no server, and no analytics. The app ships without the INTERNET permission.',
-                ),
-                const _PrivacyRow(
-                  icon: Icons.folder_open_rounded,
-                  title: 'Read-only access',
-                  body: 'Your photos and videos are never moved, renamed, edited, or deleted.',
-                ),
-                const _PrivacyRow(
-                  icon: Icons.shield_outlined,
-                  title: 'Yours to revoke',
-                  body: 'Photo and video access can be changed at any time in system settings.',
-                  last: true,
-                ),
-                const SizedBox(height: 18),
-                FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Got it'),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Local Reels never needs a connection. It reads the media you choose, stores its small local database, and nothing else.',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const _PrivacyRow(
+                    icon: Icons.wifi_off_rounded,
+                    title: 'No network requests',
+                    body: 'There is no account, no server, and no analytics. The app ships without the INTERNET permission.',
+                  ),
+                  const _PrivacyRow(
+                    icon: Icons.folder_open_rounded,
+                    title: 'Read-only access',
+                    body: 'Your photos and videos are never moved, renamed, edited, or deleted.',
+                  ),
+                  const _PrivacyRow(
+                    icon: Icons.shield_outlined,
+                    title: 'Yours to revoke',
+                    body: 'Photo and video access can be changed at any time in system settings.',
+                    last: true,
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Got it'),
+                  ),
+                ],
+              ),
             ),
           ),
         );

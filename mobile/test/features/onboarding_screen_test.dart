@@ -149,6 +149,57 @@ void main() {
     expect(find.text('Folder  ·  1 item'), findsOneWidget);
   });
 
+  testWidgets('privacy sheet scrolls without overflow on small/large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final source = _FakePhotoSource(
+      permission: PermissionScope.full,
+      albumsToReturn: const [
+        MediaAlbum(id: 'all', name: 'All media', count: 2, isAll: true),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2.0)),
+          child: child!,
+        ),
+        home: OnboardingScreen(photoSource: source, onSourceSelected: (_) {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final trigger = find.text('How offline and privacy work');
+    await tester.scrollUntilVisible(
+      trigger,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Offline and private'), findsOneWidget);
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    final gotIt = find.text('Got it');
+    await tester.ensureVisible(gotIt);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final rect = tester.getRect(gotIt);
+    expect(rect.top, greaterThanOrEqualTo(0));
+    expect(rect.bottom, lessThanOrEqualTo(480));
+
+    await tester.tap(gotIt);
+    await tester.pumpAndSettle();
+    expect(find.text('Offline and private'), findsNothing);
+  });
+
   testWidgets('permission gate resumes and reports granted access', (
     tester,
   ) async {
