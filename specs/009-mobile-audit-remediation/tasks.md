@@ -27,7 +27,7 @@ independently testable and committed atomically on the feature branch.
 ## Phase 1: Setup
 
 - [x] T001 Create Spec Kit artifacts in `specs/009-mobile-audit-remediation/` (spec, plan, research, data-model, quickstart, contract, checklist, tasks)
-- [ ] T002 Commit the spec artifacts as `docs(specs): add 009 mobile audit remediation plan`
+- [x] T002 Commit the spec artifacts as `docs(specs): add 009 mobile audit remediation plan`
 
 ---
 
@@ -43,11 +43,11 @@ complete scans.
 
 ### Implementation
 
-- [ ] T003 [US1] Add regression tests for keyed broken skip, stale/offscreen reel failure, and complete/interrupted scan recovery in `mobile/test/features/feed_controller_test.dart`, `mobile/test/features/reel_page_test.dart`, and `mobile/test/data/media_indexer_test.dart`
-- [ ] T004 [US1] Update `ReelPage` in `mobile/lib/features/feed/widgets/reel_page.dart` with init generation guards, deferred/keyed failure reporting, guarded player commands, and playback semantics/paused state
-- [ ] T005 [US1] Add keyed `markBrokenAndSkip([String? assetId])` to `mobile/lib/features/feed/feed_controller.dart` and `mobile/lib/features/batch/batch_controller.dart`, and pass failing item IDs from `mobile/lib/features/feed/feed_screen.dart` and `mobile/lib/features/batch/batch_screen.dart`
-- [ ] T006 [US1] Add `clearBrokenForSource` to `mobile/lib/data/media/media_repository.dart` and call it only after a complete scan in `mobile/lib/data/media/media_indexer.dart`
-- [ ] T007 [US1] Run format, analyze, and full tests; commit playback/rescan fixes
+- [x] T003 [US1] Add regression tests for keyed broken skip, stale/offscreen reel failure, and complete/interrupted scan recovery in `mobile/test/features/feed_controller_test.dart`, `mobile/test/features/reel_page_test.dart`, and `mobile/test/data/media_indexer_test.dart`
+- [x] T004 [US1] Update `ReelPage` in `mobile/lib/features/feed/widgets/reel_page.dart` with init generation guards, deferred/keyed failure reporting, guarded player commands, and playback semantics/paused state
+- [x] T005 [US1] Add keyed `markBrokenAndSkip([String? assetId])` to `mobile/lib/features/feed/feed_controller.dart` and `mobile/lib/features/batch/batch_controller.dart`, and pass failing item IDs from `mobile/lib/features/feed/feed_screen.dart` and `mobile/lib/features/batch/batch_screen.dart`
+- [x] T006 [US1] Add `clearBrokenForSource` to `mobile/lib/data/media/media_repository.dart` and call it only after a complete scan in `mobile/lib/data/media/media_indexer.dart`
+- [x] T007 [US1] Run format, analyze, and full tests; commit playback/rescan fixes
 
 ---
 
@@ -62,9 +62,9 @@ invalidation; verify size limits.
 
 ### Implementation
 
-- [ ] T008 [US2] Add `mobile/lib/data/media/thumbnail_cache.dart` with 80-entry/32 MiB LRU `ThumbnailCache` and tests in `mobile/test/data/thumbnail_cache_test.dart`
-- [ ] T009 [US2] Update `mobile/lib/data/media/photo_manager_source.dart` with fail-closed availability timeout, bounded file/thumbnail timeouts, local-availability gating for thumbnails, single-flight deduplication, injectable fetch hooks, and invalidation generation; add tests in `mobile/test/data/photo_manager_source_test.dart`
-- [ ] T010 [US2] Run format, analyze, and full tests; commit media-source and thumbnail cache fixes
+- [x] T008 [US2] Add `mobile/lib/data/media/thumbnail_cache.dart` with 80-entry/32 MiB LRU `ThumbnailCache` and tests in `mobile/test/data/thumbnail_cache_test.dart`
+- [x] T009 [US2] Update `mobile/lib/data/media/photo_manager_source.dart` with fail-closed availability timeout, bounded file/thumbnail timeouts, local-availability gating for thumbnails, single-flight deduplication, injectable fetch hooks, and invalidation generation; add tests in `mobile/test/data/photo_manager_source_test.dart`
+- [x] T010 [US2] Run format, analyze, and full tests; commit media-source and thumbnail cache fixes
 
 ---
 
@@ -76,10 +76,10 @@ serialized rescans; feed no longer rescans on resume.
 
 ### Implementation
 
-- [ ] T011 [US3] Add lifecycle tests for onboarding/gate refresh and app permission/rescan behavior in `mobile/test/features/onboarding_screen_test.dart` and `mobile/test/features/app_lifecycle_test.dart` (with injectable dependencies in `LocalReelsApp` if needed)
-- [ ] T012 [US3] Add lifecycle observers and refresh guards to `OnboardingScreen` and `PermissionGateScreen` in `mobile/lib/features/onboarding/onboarding_screen.dart`
-- [ ] T013 [US3] Add root lifecycle permission verification and serialized rescan queue in `mobile/lib/app.dart`; remove unconditional resume rescan from `mobile/lib/features/feed/feed_screen.dart`
-- [ ] T014 [US3] Run format, analyze, and full tests; commit lifecycle and rescan fixes
+- [x] T011 [US3] Add lifecycle tests for onboarding/gate refresh and app permission/rescan behavior in `mobile/test/features/onboarding_screen_test.dart` and `mobile/test/features/app_lifecycle_test.dart` (with injectable dependencies in `LocalReelsApp` if needed)
+- [x] T012 [US3] Add lifecycle observers and refresh guards to `OnboardingScreen` and `PermissionGateScreen` in `mobile/lib/features/onboarding/onboarding_screen.dart`
+- [x] T013 [US3] Add root lifecycle permission verification and serialized rescan queue in `mobile/lib/app.dart`; remove unconditional resume rescan from `mobile/lib/features/feed/feed_screen.dart`
+- [x] T014 [US3] Run format, analyze, and full tests; commit lifecycle and rescan fixes
 
 ---
 
@@ -90,10 +90,10 @@ subfolder wording only appears for folders with nested descendants.
 
 ### Implementation
 
-- [ ] T015 [US4] Add controller tests for filter ordering/stale-load rejection and fake folder options in `mobile/test/features/feed_filters_test.dart`, and update UI tests in `mobile/test/features/filter_sheet_test.dart`
-- [ ] T016 [US4] Add nested-folder metadata (`FolderOption.includesSubfolders`, folder summary/group metadata) in `mobile/lib/core/folder_paths.dart`, `mobile/lib/data/media/feed_filter.dart`, `mobile/lib/data/media/folder_sources.dart`, and `mobile/lib/data/media/photo_manager_source.dart`
-- [ ] T017 [US4] Add filter mutation queue and load-version guards to `mobile/lib/features/feed/feed_controller.dart`, and conditional subfolder copy in `mobile/lib/features/feed/widgets/filter_sheet.dart` and `mobile/lib/features/onboarding/onboarding_screen.dart`
-- [ ] T018 [US4] Run format, analyze, and full tests; commit filter/load/wording fixes
+- [x] T015 [US4] Add controller tests for filter ordering/stale-load rejection and fake folder options in `mobile/test/features/feed_filters_test.dart`, and update UI tests in `mobile/test/features/filter_sheet_test.dart`
+- [x] T016 [US4] Add nested-folder metadata (`FolderOption.includesSubfolders`, folder summary/group metadata) in `mobile/lib/core/folder_paths.dart`, `mobile/lib/data/media/feed_filter.dart`, `mobile/lib/data/media/folder_sources.dart`, and `mobile/lib/data/media/photo_manager_source.dart`
+- [x] T017 [US4] Add filter mutation queue and load-version guards to `mobile/lib/features/feed/feed_controller.dart`, and conditional subfolder copy in `mobile/lib/features/feed/widgets/filter_sheet.dart` and `mobile/lib/features/onboarding/onboarding_screen.dart`
+- [x] T018 [US4] Run format, analyze, and full tests; commit filter/load/wording fixes
 
 ---
 
@@ -105,12 +105,12 @@ hidden thumbnails stable and restore errors visible.
 
 ### Implementation
 
-- [ ] T019 [US5] Add guarded-action/rollback/keyed-skip/day-rollover tests to `mobile/test/features/batch_controller_test.dart` and update/add screen tests in `mobile/test/features/batch_screen_test.dart`
-- [ ] T020 [US5] Update `mobile/lib/features/batch/batch_controller.dart` with busy-guarded favorite/hide/broken actions, error rollback, load-version guards, and `checkDayRollover()`
-- [ ] T021 [US5] Update `mobile/lib/features/batch/batch_screen.dart` to use one listener mechanism, call `checkDayRollover()` on resume/timer, disable busy action buttons, and use shared `formatClock`; update `mobile/lib/features/feed/widgets/feed_overlay.dart` duration formatting
-- [ ] T022 [US5] Add dashboard duplicate-metric/refresh-error tests in `mobile/test/features/dashboard_screen_test.dart`; update `mobile/lib/features/dashboard/dashboard_screen.dart` to show four unique metrics and a visible error/retry banner over retained stats
-- [ ] T023 [US5] Add hidden thumbnail-count/restore-error tests in `mobile/test/features/hidden_screen_test.dart`; update `mobile/lib/features/settings/hidden_screen.dart` with stateful cached thumbnail future and guarded restore error feedback
-- [ ] T024 [US5] Run format, analyze, and full tests; commit batch, dashboard, and hidden fixes
+- [x] T019 [US5] Add guarded-action/rollback/keyed-skip/day-rollover tests to `mobile/test/features/batch_controller_test.dart` and update/add screen tests in `mobile/test/features/batch_screen_test.dart`
+- [x] T020 [US5] Update `mobile/lib/features/batch/batch_controller.dart` with busy-guarded favorite/hide/broken actions, error rollback, load-version guards, and `checkDayRollover()`
+- [x] T021 [US5] Update `mobile/lib/features/batch/batch_screen.dart` to use one listener mechanism, call `checkDayRollover()` on resume/timer, disable busy action buttons, and use shared `formatClock`; update `mobile/lib/features/feed/widgets/feed_overlay.dart` duration formatting
+- [x] T022 [US5] Add dashboard duplicate-metric/refresh-error tests in `mobile/test/features/dashboard_screen_test.dart`; update `mobile/lib/features/dashboard/dashboard_screen.dart` to show four unique metrics and a visible error/retry banner over retained stats
+- [x] T023 [US5] Add hidden thumbnail-count/restore-error tests in `mobile/test/features/hidden_screen_test.dart`; update `mobile/lib/features/settings/hidden_screen.dart` with stateful cached thumbnail future and guarded restore error feedback
+- [x] T024 [US5] Run format, analyze, and full tests; commit batch, dashboard, and hidden fixes
 
 ---
 
@@ -121,18 +121,18 @@ overflow, and Android/iOS launch surfaces are dark `#0C0B0A`.
 
 ### Implementation
 
-- [ ] T025 [US6] Add privacy-sheet small-screen/large-text test to `mobile/test/features/onboarding_screen_test.dart` and make the sheet height-bounded/scrollable in `mobile/lib/features/onboarding/onboarding_screen.dart`
-- [ ] T026 [US6] Add static launch-surface tests in `mobile/test/assets/launch_surface_test.dart`; update `mobile/android/app/src/main/res/values/colors.xml`, `values/styles.xml`, `values-night/styles.xml`, `drawable/launch_background.xml`, `drawable-v21/launch_background.xml`, and `mobile/ios/Runner/Base.lproj/LaunchScreen.storyboard`
-- [ ] T027 [US6] Add semantic-state/tap-action tests for `ReelPage` (video semantics where possible, photo inertness) and verify existing feed semantics tests; update `mobile/lib/features/feed/widgets/reel_page.dart` if not already complete
-- [ ] T028 [US6] Run format, analyze, and full tests; commit accessibility/privacy/launch fixes
+- [x] T025 [US6] Add privacy-sheet small-screen/large-text test to `mobile/test/features/onboarding_screen_test.dart` and make the sheet height-bounded/scrollable in `mobile/lib/features/onboarding/onboarding_screen.dart`
+- [x] T026 [US6] Add static launch-surface tests in `mobile/test/assets/launch_surface_test.dart`; update `mobile/android/app/src/main/res/values/colors.xml`, `values/styles.xml`, `values-night/styles.xml`, `drawable/launch_background.xml`, `drawable-v21/launch_background.xml`, and `mobile/ios/Runner/Base.lproj/LaunchScreen.storyboard`
+- [x] T027 [US6] Add semantic-state/tap-action tests for `ReelPage` (video semantics where possible, photo inertness) and verify existing feed semantics tests; update `mobile/lib/features/feed/widgets/reel_page.dart` if not already complete
+- [x] T028 [US6] Run format, analyze, and full tests; commit accessibility/privacy/launch fixes
 
 ---
 
 ## Phase 8: Polish and delivery
 
-- [ ] T029 Update `mobile/README.md`, root `README.md` if behavior changed, and record validation in `specs/009-mobile-audit-remediation/tasks.md`
-- [ ] T030 Run final `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze --no-pub`, and full `flutter test --no-pub`; verify release manifest has no `INTERNET`
-- [ ] T031 Commit docs, review branch diff and atomic commits, merge locally to `main`, and leave push to the user
+- [x] T029 Update `mobile/README.md`, root `README.md` if behavior changed, and record validation in `specs/009-mobile-audit-remediation/tasks.md`
+- [x] T030 Run final `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze --no-pub`, and full `flutter test --no-pub`; verify release manifest has no `INTERNET`
+- [x] T031 Commit docs, review branch diff and atomic commits, merge locally to `main`, and leave push to the user
 
 ---
 
@@ -152,3 +152,25 @@ overflow, and Android/iOS launch surfaces are dark `#0C0B0A`.
 Follow the task order; each phase ends with formatting, analysis, full tests, and
 an atomic Conventional Commit. Do not push. Device-only checks stay documented in
 quickstart.md and are reported as pending manual verification.
+
+## Validation Record
+
+- Branch `009-mobile-audit-remediation` (base `7f58629`) contains one atomic
+  Conventional Commit per story plus the spec and docs commits; it is merged locally
+  into `main` and left unpushed.
+- `cd mobile && dart format --output=none --set-exit-if-changed lib test` — clean
+  (85 files).
+- `flutter analyze --no-pub` — no issues.
+- `flutter test --no-pub` — 234 tests passed.
+- `test/assets/launch_surface_test.dart` verifies Android light/night launch
+  resources and the iOS storyboard use `#0C0B0A`, and that the main
+  `AndroidManifest.xml` has no `android.permission.INTERNET` permission.
+- Residual limitation: `photo_manager` 3.12.0's iOS retrieval path may internally
+  allow network access for iCloud assets; Dart-side local availability gating,
+  bounded timeouts, and the bounded thumbnail cache are the enforceable local-only
+  boundary.
+- Device-only checks in `quickstart.md` (real iCloud-only assets, settings permission
+  round-trips, foreground rescan serialization, corrupt-video recovery, TalkBack
+  semantics, hardware/gesture Back, launch surfaces, 2x privacy sheet, hidden
+  restore/thumbnail, real seeking, and midnight batch rollover) remain pending manual
+  verification.

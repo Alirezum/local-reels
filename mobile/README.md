@@ -9,45 +9,64 @@ network request; the release Android manifest does not request `INTERNET`.
 - Read-only access to the system media library, a folder, or a single album through
   `photo_manager`. On Android the picker groups flat MediaStore buckets into top-level
   folders whose counts and indexing include every nested subfolder; iOS keeps albums.
+- Local-only media availability fails closed with bounded timeouts. File and thumbnail
+  retrieval return empty instead of hanging offline, and thumbnails use an 80-entry,
+  32 MiB LRU cache with single-flight request deduplication.
 - Paged local indexing into a private SQLite database, with missing items marked
-  unavailable only after a complete scan.
+  unavailable only after a complete scan. A complete successful scan clears broken
+  flags for one retry; interrupted scans preserve them.
 - Full-screen vertical feed for videos and photos, muted autoplay, tap to pause,
-  swipe to advance, and automatic skip of broken media.
+  swipe to advance, and automatic skip of broken media. Playback failures are
+  attributed to the failing item, deferred until its page is foregrounded, and stale
+  video initializations are ignored and disposed.
 - Favorites and hide/restore, both persisted. Hidden rows open a full-screen preview
-  so an item can be watched before it is restored.
+  so an item can be watched before it is restored. Hidden thumbnails load once per
+  item/source, and restore disables duplicate taps, keeps the row on failure, and
+  shows an error.
 - Current/total playback time and a thin progress rail for the active video, in the
   feed, batch, and hidden preview. Tap or drag the rail to seek; a paused video stays
   paused at the new position.
 - Compact paused-only captions: the filename and album are hidden while a video plays
   and appear at a smaller scale when it pauses. Photos keep their filename visible.
 - Feed filters: multi-select top-level folders (a selection includes all subfolders)
-  and favorites-only. Filters persist across restarts, combine with discovery order,
-  and show a dedicated no-matches state with a clear action. Feed filters, Daily batch,
-  and Watch dashboard are opened from Settings; the feed chrome no longer duplicates
-  those shortcuts.
+  and favorites-only. Rapid filter taps apply optimistically and persist/reload in
+  order; stale loads are discarded. Subfolder wording appears only for folders that
+  actually contain nested media. Filters persist across restarts, combine with
+  discovery order, and show a dedicated no-matches state with a clear action. Feed
+  filters, Daily batch, and Watch dashboard are opened from Settings; the feed chrome
+  no longer duplicates those shortcuts.
 - Stable daily batch: pick 1-500 random items from the whole library or one top-level
   folder (subfolders included). Today's stored set persists across restarts and a
   previous day can be continued or replaced. The viewer shuffles the set for each
   pass (on open and after the last item) and loops passes indefinitely, like the web;
   it supports favorite, hide, remove, add one random unused item, new set, mute, and
-  dashboard access.
+  dashboard access. Write actions are busy-guarded with favorite rollback and visible
+  errors, and a screen left open across midnight rolls over to the new day's state.
 - Weighted discovery (`1 / (1 + views + watchedMinutes / 5)`) and random order,
   with a fresh complete round after the last slide and no immediate repeat of the
   last item.
 - On-device watch tracking: accrual only while a video is playing, flushes every
   5 seconds and on pause/background/page change, and views derived with a 30-second
   session gap.
-- Offline watch dashboard: all-time summary cards, 7/30/90-day activity with
+- Offline watch dashboard: all-time summary cards (watch time, all-time views,
+  distinct items, and average view shown once each), 7/30/90-day activity with
   daily or Monday-based weekly bars, all-time top ten, and a top-level folder
-  breakdown including subfolders. Charts are drawn with `CustomPainter`, and every
-  chart has data tables and semantic labels.
+  breakdown including subfolders. Refresh failures keep the last good stats visible
+  with a retry banner. Charts are drawn with `CustomPainter`, and every chart has data
+  tables and semantic labels.
 - Settings for source, filters, daily batch, dashboard, order, mute, hidden items,
   and rescan. The Watch section holds Daily batch and Watch dashboard.
 - A warm cinema-dark visual system shared across every screen: near-black ground,
   graphite cards, hairline dividers, linen type, amber for active states and
   progress, rose for favorites and destructive actions. Controls keep 44dp targets,
   text scales with the system setting, and reduced-motion preferences are honored.
-  All assets and icons are local; no network-loaded fonts or images.
+  Android and iOS launch surfaces use the same `#0C0B0A` canvas, the onboarding
+  privacy sheet scrolls at small heights and large text, and feed semantics expose
+  playing/paused/unavailable state with a play/pause action for videos while photos
+  stay inert. All assets and icons are local; no network-loaded fonts or images.
+- Permission changes refresh on app resume without prompting: onboarding and the
+  permission gate re-check access, revoked access returns to the gate while keeping
+  stored data, and rescans linked to permission refresh are serialized without overlap.
 - A custom launcher icon: an amber film reel with six windows and a linen play
   triangle on a near-black ground. The Android set includes legacy, round, and
   adaptive resources; the full iOS app-icon set is generated too. Regenerate with
@@ -75,10 +94,12 @@ flutter test
 ```
 
 `flutter test` runs the discovery contract vectors, round rules, watch
-accrual/flush/session boundaries, SQLite repositories and schema migration, indexing,
-feed and batch controllers, folder matching, filter persistence, dashboard aggregation,
-playback progress formatting, round/pass advance UI, the two-press exit guard, the
-launcher icon sizes/manifest references, and dashboard/filter/batch widget behavior.
+accrual/flush/session boundaries, SQLite repositories and schema migration, indexing
+and broken recovery, bounded media-source/thumbnail cache behavior, lifecycle
+permission/rescan handling, feed/batch controllers and filter ordering, folder
+matching, dashboard aggregation, playback progress formatting and semantics,
+round/pass advance UI, the two-press exit guard, launcher icon sizes/manifest
+references, dark launch surfaces, and dashboard/filter/batch/hidden widget behavior.
 
 ## Run on a device
 
@@ -156,13 +177,17 @@ is an in-memory shuffled permutation of that stored set.
   `specs/004-mobile-filters-dashboard/quickstart.md`,
   `specs/005-mobile-daily-batch/quickstart.md`,
   `specs/006-mobile-playback-polish/quickstart.md`,
-  `specs/007-mobile-caption-controls/quickstart.md`, and
-  `specs/008-mobile-icon-exit-guard/quickstart.md` have not been executed here.
+  `specs/007-mobile-caption-controls/quickstart.md`,
+  `specs/008-mobile-icon-exit-guard/quickstart.md`, and
+  `specs/009-mobile-audit-remediation/quickstart.md` have not been executed here.
 - Widget tests cover the seek math and hit area, paused-only caption visibility, feed
   chrome, settings entry points, hidden preview navigation, the two-press exit guard,
-  and the launcher icon sizes/manifest references. A device integration test for real
-  video seeking, adaptive launcher masks, and the hardware Back button is still not
-  present.
+  launcher icon sizes/manifest references, playback semantics, privacy-sheet scrolling,
+  and dark launch surfaces. A device integration test for real video seeking, adaptive
+  launcher masks, TalkBack behavior, and the hardware Back button is still not present.
+- `photo_manager` 3.12.0's iOS retrieval path may internally allow network access for
+  iCloud-only assets; Local Reels gates assets locally and bounds retrieval timeouts,
+  but real iCloud-only behavior remains a manual device check.
 - iOS folder sources are intentionally not offered; the picker keeps albums.
 - The batch mirrors the web's daily set but is read-only: move-to-folder is not
   offered because the native app never moves, renames, or deletes user media.

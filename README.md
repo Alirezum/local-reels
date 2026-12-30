@@ -44,7 +44,12 @@ offline watch dashboard (summary, 7/30/90-day activity, top ten, folder breakdow
 a stable daily batch with shuffled repeat passes, playback time/progress with tap or
 drag seeking in the feed, compact paused-only captions, full-screen previews for
 hidden items, a custom amber reel launcher icon, and a two-press Back guard that
-prevents accidental exits. The app also uses a warm cinema-dark visual system with
+prevents accidental exits. Audit hardening adds local-only availability gating and
+bounded thumbnail caching, permission-aware resume/rescan queues, ordered filter
+updates with truthful subfolder wording, guarded batch writes with midnight
+rollover, unique dashboard metrics with refresh errors, stable hidden thumbnails and
+restore errors, feed playback semantics, a scrollable privacy sheet, and near-black
+Android/iOS launch surfaces. The app also uses a warm cinema-dark visual system with
 local-only fonts and assets. Build and install instructions are in
 [`mobile/README.md`](mobile/README.md). A debug-signed release APK is produced at
 `dist/local-reels-0.7.0.apk` (gitignored, not part of the source tree).
