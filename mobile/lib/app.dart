@@ -20,18 +20,27 @@ import 'widgets/exit_guard.dart';
 import 'widgets/local_reels_ui.dart';
 
 class LocalReelsApp extends StatefulWidget {
-  const LocalReelsApp({super.key, this.clock = const SystemClock()});
+  const LocalReelsApp({
+    super.key,
+    this.clock = const SystemClock(),
+    this.photoSource,
+    this.database,
+  });
 
   final Clock clock;
+  final PhotoManagerSource? photoSource;
+  final AppDatabase? database;
 
   @override
   State<LocalReelsApp> createState() => _LocalReelsAppState();
 }
 
-class _LocalReelsAppState extends State<LocalReelsApp> {
-  final PhotoManagerSource _photoSource = PhotoManagerSource();
+class _LocalReelsAppState extends State<LocalReelsApp>
+    with WidgetsBindingObserver {
+  late final PhotoManagerSource _photoSource;
 
   AppDatabase? _db;
+  bool _ownsDatabase = false;
   SettingsStore? _settings;
   MediaRepository? _mediaRepository;
   WatchRepository? _watchRepository;
@@ -48,16 +57,84 @@ class _LocalReelsAppState extends State<LocalReelsApp> {
   String? _indexingError;
   String? _fatalError;
   int _sourceEpoch = 0;
+  int _permissionCheckVersion = 0;
+  MediaSource? _queuedRescan;
+  Future<void>? _rescanLoop;
 
   @override
   void initState() {
     super.initState();
+    _photoSource = widget.photoSource ?? PhotoManagerSource();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_bootstrap());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_verifyPermissionOnResume());
+    }
+  }
+
+  Future<void> _verifyPermissionOnResume() async {
+    final source = _source;
+    if (_bootstrapping ||
+        _fatalError != null ||
+        source == null ||
+        !source.isConfigured) {
+      return;
+    }
+    final epoch = _sourceEpoch;
+    final version = ++_permissionCheckVersion;
+    try {
+      final permission = await _photoSource.currentPermission();
+      if (!mounted ||
+          version != _permissionCheckVersion ||
+          epoch != _sourceEpoch) {
+        return;
+      }
+      final current = _source;
+      if (current == null ||
+          current.platformId != source.platformId ||
+          current.kind != source.kind) {
+        return;
+      }
+      if (permission == PermissionScope.denied) {
+        if (!_permissionDenied) {
+          setState(() => _permissionDenied = true);
+        }
+        return;
+      }
+      final updated = current.copyWith(permissionScope: permission);
+      setState(() {
+        _source = updated;
+        _permissionDenied = false;
+      });
+      await _settings?.saveSource(updated);
+      if (!mounted ||
+          version != _permissionCheckVersion ||
+          epoch != _sourceEpoch) {
+        return;
+      }
+      unawaited(_reindex(updated));
+      await _createFeed(updated);
+    } catch (_) {
+      // Keep the current screen when a non-prompting permission check fails.
+    }
   }
 
   Future<void> _bootstrap() async {
     try {
-      final db = _db ?? await AppDatabase.open();
+      var db = _db;
+      if (db == null) {
+        final injected = widget.database;
+        if (injected != null) {
+          db = injected;
+        } else {
+          db = await AppDatabase.open();
+          _ownsDatabase = true;
+        }
+      }
       _db = db;
       final settings = _settings ?? SettingsStore(db, clock: widget.clock);
       final mediaRepository = _mediaRepository ?? MediaRepository(db);
@@ -179,13 +256,31 @@ class _LocalReelsAppState extends State<LocalReelsApp> {
     unawaited(_reindex(source));
   }
 
-  Future<void> _reindex(MediaSource source) async {
-    if (_indexing) {
-      return;
+  Future<void> _reindex(MediaSource source) {
+    _queuedRescan = source;
+    return _rescanLoop ??= _drainRescans();
+  }
+
+  Future<void> _drainRescans() async {
+    try {
+      while (_queuedRescan != null) {
+        final next = _queuedRescan!;
+        _queuedRescan = null;
+        await _reindexOnce(next);
+      }
+    } finally {
+      _rescanLoop = null;
+      final pending = _queuedRescan;
+      if (pending != null && mounted) {
+        unawaited(_reindex(pending));
+      }
     }
+  }
+
+  Future<void> _reindexOnce(MediaSource source) async {
     final mediaRepository = _mediaRepository;
     final settings = _settings;
-    if (mediaRepository == null || settings == null) {
+    if (mediaRepository == null || settings == null || !mounted) {
       return;
     }
     final epoch = _sourceEpoch;
@@ -263,6 +358,9 @@ class _LocalReelsAppState extends State<LocalReelsApp> {
       _permissionDenied = false;
     });
     await _settings?.saveSource(updated);
+    if (!mounted) {
+      return;
+    }
     unawaited(_reindex(updated));
     await _createFeed(updated);
   }
@@ -273,6 +371,7 @@ class _LocalReelsAppState extends State<LocalReelsApp> {
       await settings.clearSource();
     }
     _sourceEpoch++;
+    _queuedRescan = null;
     final oldController = _feedController;
     if (!mounted) {
       oldController?.dispose();
@@ -324,7 +423,7 @@ class _LocalReelsAppState extends State<LocalReelsApp> {
         onSourceSelected: (selected) => unawaited(_onSourceSelected(selected)),
       );
     }
-    if (_permissionDenied && _feedController == null) {
+    if (_permissionDenied) {
       return PermissionGateScreen(
         source: source,
         photoSource: _photoSource,
@@ -361,8 +460,12 @@ class _LocalReelsAppState extends State<LocalReelsApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _queuedRescan = null;
     _feedController?.dispose();
-    unawaited(_db?.close() ?? Future<void>.value());
+    if (_ownsDatabase) {
+      unawaited(_db?.close() ?? Future<void>.value());
+    }
     super.dispose();
   }
 }

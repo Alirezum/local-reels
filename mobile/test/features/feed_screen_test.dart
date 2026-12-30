@@ -204,4 +204,49 @@ void main() {
     semantics.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('resuming only restores foreground playback state', (
+    tester,
+  ) async {
+    final controller = (await tester.runAsync<FeedController>(() async {
+      await media.upsertAll([_photo('a'), _photo('b')]);
+      final created = FeedController(
+        source: MediaSource.library(permissionScope: PermissionScope.full),
+        mediaRepository: media,
+        watchRepository: watch,
+        settings: settings,
+        order: FeedOrder.weighted,
+        muted: true,
+        random: Random(5),
+      );
+      await created.load();
+      return created;
+    }))!;
+    addTearDown(controller.dispose);
+    var rescans = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: FeedScreen(
+          controller: controller,
+          mediaRepository: media,
+          watchRepository: watch,
+          batchRepository: batches,
+          photoSource: _TestPhotoSource(),
+          onChangeSource: () {},
+          onRescan: () async => rescans++,
+          clock: clock,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+
+    expect(rescans, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

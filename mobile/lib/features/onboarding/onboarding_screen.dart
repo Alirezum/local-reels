@@ -22,37 +22,77 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends State<OnboardingScreen>
+    with WidgetsBindingObserver {
   PermissionScope? _permission;
   List<MediaAlbum>? _albums;
   bool _loading = false;
   bool _requested = false;
   String? _error;
+  int _permissionVersion = 0;
+  int _albumVersion = 0;
+
+  static const _deniedMessage =
+      'Media access is off. You can enable it in system settings, then try again.';
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_loadExistingPermission());
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_loadExistingPermission());
+    }
+  }
+
   Future<void> _loadExistingPermission() async {
+    final version = ++_permissionVersion;
     try {
       final scope = await widget.photoSource.currentPermission();
-      if (!mounted) {
+      if (!mounted || version != _permissionVersion) {
         return;
       }
       if (scope == PermissionScope.full || scope == PermissionScope.limited) {
-        setState(() => _permission = scope);
+        setState(() {
+          _permission = scope;
+          _error = null;
+        });
         await _loadAlbums();
+        return;
+      }
+      final hadAccess =
+          _permission == PermissionScope.full ||
+          _permission == PermissionScope.limited ||
+          _albums != null;
+      _albumVersion++;
+      if (hadAccess) {
+        setState(() {
+          _permission = PermissionScope.denied;
+          _requested = true;
+          _albums = null;
+          _loading = false;
+          _error = _deniedMessage;
+        });
       }
     } catch (error) {
-      if (mounted) {
+      if (mounted && version == _permissionVersion) {
         setState(() => _error = error.toString());
       }
     }
   }
 
   Future<void> _requestAccess() async {
+    final version = ++_permissionVersion;
     setState(() {
       _loading = true;
       _requested = true;
@@ -60,22 +100,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     });
     try {
       final scope = await widget.photoSource.requestPermission();
-      if (!mounted) {
+      if (!mounted || version != _permissionVersion) {
+        return;
+      }
+      if (scope == PermissionScope.denied) {
+        _albumVersion++;
+        setState(() {
+          _permission = scope;
+          _albums = null;
+          _loading = false;
+          _error = _deniedMessage;
+        });
         return;
       }
       setState(() {
         _permission = scope;
         _loading = false;
       });
-      if (scope == PermissionScope.denied) {
-        setState(() {
-          _error = 'Media access is off. You can enable it in system settings, then try again.';
-        });
-        return;
-      }
       await _loadAlbums();
     } catch (error) {
-      if (mounted) {
+      if (mounted && version == _permissionVersion) {
         setState(() {
           _loading = false;
           _error = error.toString();
@@ -85,13 +129,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _loadAlbums() async {
+    final version = ++_albumVersion;
+    if (!mounted) {
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final albums = await widget.photoSource.albums();
-      if (!mounted) {
+      if (!mounted || version != _albumVersion) {
         return;
       }
       setState(() {
@@ -99,7 +147,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _loading = false;
       });
     } catch (error) {
-      if (mounted) {
+      if (mounted && version == _albumVersion) {
         setState(() {
           _loading = false;
           _error = error.toString();
@@ -110,6 +158,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _openSettings() async {
     await widget.photoSource.openSystemSettings();
+    if (!mounted) {
+      return;
+    }
     await _loadExistingPermission();
   }
 
@@ -643,18 +694,55 @@ class PermissionGateScreen extends StatefulWidget {
   State<PermissionGateScreen> createState() => _PermissionGateScreenState();
 }
 
-class _PermissionGateScreenState extends State<PermissionGateScreen> {
+class _PermissionGateScreenState extends State<PermissionGateScreen>
+    with WidgetsBindingObserver {
   bool _busy = false;
   String? _error;
+  int _permissionVersion = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshPermission());
+    }
+  }
+
+  Future<void> _refreshPermission() async {
+    final version = ++_permissionVersion;
+    try {
+      final scope = await widget.photoSource.currentPermission();
+      if (!mounted || version != _permissionVersion) {
+        return;
+      }
+      if (scope != PermissionScope.denied) {
+        widget.onGranted(scope);
+      }
+    } catch (_) {
+      // Keep the current prompt when a non-prompting check fails.
+    }
+  }
 
   Future<void> _retry() async {
+    final version = ++_permissionVersion;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       final scope = await widget.photoSource.requestPermission();
-      if (!mounted) {
+      if (!mounted || version != _permissionVersion) {
         return;
       }
       if (scope == PermissionScope.denied) {
@@ -666,13 +754,21 @@ class _PermissionGateScreenState extends State<PermissionGateScreen> {
       }
       widget.onGranted(scope);
     } catch (error) {
-      if (mounted) {
+      if (mounted && version == _permissionVersion) {
         setState(() {
           _busy = false;
           _error = error.toString();
         });
       }
     }
+  }
+
+  Future<void> _openSettings() async {
+    await widget.photoSource.openSystemSettings();
+    if (!mounted) {
+      return;
+    }
+    await _refreshPermission();
   }
 
   @override
@@ -746,9 +842,7 @@ class _PermissionGateScreenState extends State<PermissionGateScreen> {
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton(
-                    onPressed: () async {
-                      await widget.photoSource.openSystemSettings();
-                    },
+                    onPressed: _busy ? null : () => unawaited(_openSettings()),
                     child: const Text('Open system settings'),
                   ),
                   const SizedBox(height: 8),

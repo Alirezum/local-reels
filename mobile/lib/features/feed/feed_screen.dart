@@ -103,11 +103,6 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     setState(() => _appActive = active);
     if (!active) {
       unawaited(_tracker.pause());
-    } else {
-      final rescan = widget.onRescan;
-      if (rescan != null) {
-        unawaited(rescan());
-      }
     }
   }
 
