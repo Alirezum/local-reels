@@ -52,7 +52,7 @@ restore errors, feed playback semantics, a scrollable privacy sheet, and near-bl
 Android/iOS launch surfaces. The app also uses a warm cinema-dark visual system with
 local-only fonts and assets. Build and install instructions are in
 [`mobile/README.md`](mobile/README.md). A debug-signed release APK is produced at
-`dist/local-reels-0.7.0.apk` (gitignored, not part of the source tree).
+`dist/local-reels-0.8.0.apk` (gitignored, not part of the source tree).
 
 ## Quickstart (local)
 

@@ -174,3 +174,8 @@ quickstart.md and are reported as pending manual verification.
   semantics, hardware/gesture Back, launch surfaces, 2x privacy sheet, hidden
   restore/thumbnail, real seeking, and midnight batch rollover) remain pending manual
   verification.
+- Follow-up release delivery: app version bumped to `0.8.0+8`, and a new release APK
+  built at `dist/local-reels-0.8.0.apk` (SHA-256
+  `eb696224959124930348d354451262c1f3b057043d16c170163b8d5be06899e0`) without replacing
+  `dist/local-reels-0.7.0.apk`. `aapt2` verifies version `0.8.0` / code `8`, minSdk 29,
+  targetSdk 36, and no `android.permission.INTERNET` permission.

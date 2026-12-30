@@ -118,10 +118,10 @@ Hidden items; the feed itself keeps order, Settings, sound, favorite, and hide.
 ```bash
 cd mobile
 flutter build apk --release
-cp build/app/outputs/flutter-apk/app-release.apk ../dist/local-reels-0.7.0.apk
+cp build/app/outputs/flutter-apk/app-release.apk ../dist/local-reels-0.8.0.apk
 ```
 
-The produced APK is `com.localreel.local_reels` version `0.7.0+7`, minSdk 29, target 36.
+The produced APK is `com.localreel.local_reels` version `0.8.0+8`, minSdk 29, target 36.
 The Flutter template signs release builds with the debug keystore so the APK can be
 sideloaded. For distribution, configure a real release keystore in
 `android/app/build.gradle.kts` and never commit the keystore or passwords.
@@ -129,9 +129,9 @@ sideloaded. For distribution, configure a real release keystore in
 Install:
 
 ```bash
-adb install -r ../dist/local-reels-0.7.0.apk
-sha256sum ../dist/local-reels-0.7.0.apk
-# 7836bcee9119bbfb39f48b64c712304135ced3b809e1c93bfff8e41ffd44c060
+adb install -r ../dist/local-reels-0.8.0.apk
+sha256sum ../dist/local-reels-0.8.0.apk
+# eb696224959124930348d354451262c1f3b057043d16c170163b8d5be06899e0
 ```
 
 The first Android build may download Gradle, the Android Gradle Plugin, Kotlin, and
