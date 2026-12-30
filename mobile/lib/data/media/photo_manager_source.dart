@@ -8,6 +8,7 @@ import '../../core/folder_paths.dart';
 import 'folder_sources.dart';
 import 'media_item.dart';
 import 'media_source.dart';
+import 'thumbnail_cache.dart';
 
 class MediaAlbum {
   const MediaAlbum({
@@ -73,10 +74,43 @@ class LibraryAsset {
 /// The only adapter that touches the platform media library. Everything else
 /// in the app talks to repositories and pure logic, which keeps tests fast.
 class PhotoManagerSource {
-  final Map<String, Uint8List> _thumbnailCache = <String, Uint8List>{};
+  PhotoManagerSource({
+    this.availabilityTimeout = const Duration(seconds: 4),
+    this.fileTimeout = const Duration(seconds: 20),
+    this.thumbnailTimeout = const Duration(seconds: 15),
+    ThumbnailCache? thumbnailCache,
+    Future<AssetEntity?> Function(String assetId)? assetLookup,
+    Future<bool> Function(AssetEntity asset)? localAvailability,
+    Future<File?> Function(AssetEntity asset)? fileLookup,
+    Future<Uint8List?> Function(AssetEntity asset, int width, int height)?
+    thumbnailLookup,
+  }) : _thumbnailCache = thumbnailCache ?? ThumbnailCache(),
+       _assetLookup = assetLookup ?? AssetEntity.fromId,
+       _localAvailability =
+           localAvailability ?? ((asset) => asset.isLocallyAvailable()),
+       _fileLookup = fileLookup ?? ((asset) => asset.file),
+       _thumbnailLookup =
+           thumbnailLookup ??
+           ((asset, width, height) => asset.thumbnailDataWithSize(
+             ThumbnailSize(width, height),
+             quality: 88,
+           ));
+
+  final Duration availabilityTimeout;
+  final Duration fileTimeout;
+  final Duration thumbnailTimeout;
+  final ThumbnailCache _thumbnailCache;
   final Map<String, List<AssetPathEntity>> _pathCache =
       <String, List<AssetPathEntity>>{};
   final Map<String, int> _countCache = <String, int>{};
+  final Map<String, Future<Uint8List?>> _thumbnailRequests =
+      <String, Future<Uint8List?>>{};
+  final Future<AssetEntity?> Function(String assetId) _assetLookup;
+  final Future<bool> Function(AssetEntity asset) _localAvailability;
+  final Future<File?> Function(AssetEntity asset) _fileLookup;
+  final Future<Uint8List?> Function(AssetEntity asset, int width, int height)
+  _thumbnailLookup;
+  int _cacheGeneration = 0;
 
   FilterOptionGroup get _filter => FilterOptionGroup(
     imageOption: const FilterOption(needTitle: true),
@@ -84,10 +118,14 @@ class PhotoManagerSource {
     orders: const [OrderOption(type: OrderOptionType.createDate, asc: false)],
   );
 
-  /// Clears resolved buckets so the next index run sees new or moved media.
+  /// Clears resolved buckets and cached thumbnails so the next index run sees
+  /// new or moved media and stale bytes are never reused.
   void invalidate() {
+    _cacheGeneration++;
     _pathCache.clear();
     _countCache.clear();
+    _thumbnailCache.clear();
+    _thumbnailRequests.clear();
   }
 
   Future<PermissionScope> requestPermission() async {
@@ -330,22 +368,31 @@ class PhotoManagerSource {
     );
   }
 
+  Future<AssetEntity?> _resolveAsset(String assetId) async {
+    try {
+      return await _assetLookup(assetId).timeout(availabilityTimeout);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> _isLocallyAvailable(AssetEntity asset) async {
+    try {
+      return await _localAvailability(asset).timeout(availabilityTimeout);
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Returns a playback file, or null when the asset is gone or not available
   /// locally (for example an iCloud-only asset). Never fetches from a network.
   Future<File?> fileFor(String assetId) async {
-    final entity = await AssetEntity.fromId(assetId);
-    if (entity == null) {
-      return null;
-    }
     try {
-      final local = await entity.isLocallyAvailable().timeout(
-        const Duration(seconds: 4),
-        onTimeout: () => true,
-      );
-      if (!local) {
+      final asset = await _resolveAsset(assetId);
+      if (asset == null || !await _isLocallyAvailable(asset)) {
         return null;
       }
-      return await entity.file.timeout(const Duration(seconds: 20));
+      return await _fileLookup(asset).timeout(fileTimeout);
     } catch (_) {
       return null;
     }
@@ -355,26 +402,57 @@ class PhotoManagerSource {
     String assetId, {
     required int width,
     required int height,
-  }) async {
+  }) {
     final key = '$assetId:$width:$height';
-    final cached = _thumbnailCache[key];
+    final cached = _thumbnailCache.get(key);
     if (cached != null) {
-      return cached;
+      return Future<Uint8List?>.value(cached);
     }
-    final entity = await AssetEntity.fromId(assetId);
-    if (entity == null) {
+    final inFlight = _thumbnailRequests[key];
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final generation = _cacheGeneration;
+    final request = _loadThumbnail(
+      assetId,
+      width: width,
+      height: height,
+      key: key,
+      generation: generation,
+    );
+    late final Future<Uint8List?> tracked;
+    tracked = request.whenComplete(() {
+      if (identical(_thumbnailRequests[key], tracked)) {
+        _thumbnailRequests.remove(key);
+      }
+    });
+    _thumbnailRequests[key] = tracked;
+    return tracked;
+  }
+
+  Future<Uint8List?> _loadThumbnail(
+    String assetId, {
+    required int width,
+    required int height,
+    required String key,
+    required int generation,
+  }) async {
+    try {
+      final asset = await _resolveAsset(assetId);
+      if (asset == null || !await _isLocallyAvailable(asset)) {
+        return null;
+      }
+      final bytes = await _thumbnailLookup(
+        asset,
+        width,
+        height,
+      ).timeout(thumbnailTimeout);
+      if (bytes != null && generation == _cacheGeneration) {
+        _thumbnailCache.put(key, bytes);
+      }
+      return bytes;
+    } catch (_) {
       return null;
     }
-    final bytes = await entity.thumbnailDataWithSize(
-      ThumbnailSize(width, height),
-      quality: 88,
-    );
-    if (bytes != null) {
-      if (_thumbnailCache.length > 80) {
-        _thumbnailCache.clear();
-      }
-      _thumbnailCache[key] = bytes;
-    }
-    return bytes;
   }
 }
